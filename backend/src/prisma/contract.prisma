@@ -11,6 +11,7 @@ model Product {
 
   variants    ProductVariant[]
   images      ProductImage[]
+  orderItems  OrderItem[]
 }
 
 model ProductVariant {
@@ -33,6 +34,53 @@ model ProductImage {
   url       String
   position  Int     @default(0)
   isMain    Boolean @default(false)
+
+  productId Int
+  product   Product @relation(fields: [productId], references: [id])
+}
+
+model User {
+  id           Int      @id @default(autoincrement())
+  name         String
+  email        String   @unique
+  passwordHash String
+  role         UserRole @default(CUSTOMER)
+
+  orders       Order[]
+}
+
+enum UserRole {
+  CUSTOMER
+  ADMIN
+}
+
+model Order {
+  id        Int         @id @default(autoincrement())
+  total     Float
+  status    OrderStatus @default(PENDING)
+
+  userId    Int
+  user      User        @relation(fields: [userId], references: [id])
+
+  items     OrderItem[]
+}
+
+enum OrderStatus {
+  PENDING
+  PAID
+  PROCESSING
+  SHIPPED
+  DELIVERED
+  CANCELED
+}
+
+model OrderItem {
+  id        Int     @id @default(autoincrement())
+  quantity  Int
+  unitPrice Float
+
+  orderId   Int
+  order     Order   @relation(fields: [orderId], references: [id])
 
   productId Int
   product   Product @relation(fields: [productId], references: [id])
