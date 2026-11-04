@@ -5,14 +5,35 @@ model Product {
   name        String
   description String?
   price       Float
-  category    String
+
+  categoryId  Int
+  category    Category @relation(fields: [categoryId], references: [id])
+
   variants    ProductVariant[]
+  images      ProductImage[]
 }
 
 model ProductVariant {
   id        Int     @id @default(autoincrement())
   size      String
   stock     Int
+
   product   Product @relation(fields: [productId], references: [id])
   productId Int
+}
+
+model Category {
+  id       Int       @id @default(autoincrement())
+  name     String    @unique
+  products Product[]
+}
+
+model ProductImage {
+  id        Int     @id @default(autoincrement())
+  url       String
+  position  Int     @default(0)
+  isMain    Boolean @default(false)
+
+  productId Int
+  product   Product @relation(fields: [productId], references: [id])
 }

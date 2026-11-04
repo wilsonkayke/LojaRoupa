@@ -28,16 +28,7 @@ export default function Footer() {
               Estilo, personalidade e atitude em cada peça.
               Uma coleção criada para quem não tem medo de
               mostrar quem é.
-            </p>
-
-            <div className="mt-6 flex items-center gap-2 text-sm text-white/40">
-              <Heart
-                size={16}
-                strokeWidth={1.5}
-                className="text-[#B89B7A]"
-              />
-              Feito para você.
-            </div>
+            </p> 
           </div>
 
           {/* Navegação */}
