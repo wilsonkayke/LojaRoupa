@@ -6,6 +6,10 @@ model Product {
   description String?
   price       Float
 
+  style       String?
+  sleeveType  String?
+  fabric      String?
+
   categoryId  Int
   category    Category @relation(fields: [categoryId], references: [id])
 

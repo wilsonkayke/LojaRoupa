@@ -327,6 +327,13 @@
                   "kind": "scalar"
                 }
               },
+              "fabric": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
               "id": {
                 "nullable": false,
                 "type": {
@@ -345,6 +352,20 @@
                 "nullable": false,
                 "type": {
                   "codecId": "pg/float8@1",
+                  "kind": "scalar"
+                }
+              },
+              "sleeveType": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "style": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
                   "kind": "scalar"
                 }
               }
@@ -420,6 +441,9 @@
                 "description": {
                   "column": "description"
                 },
+                "fabric": {
+                  "column": "fabric"
+                },
                 "id": {
                   "column": "id"
                 },
@@ -428,6 +452,12 @@
                 },
                 "price": {
                   "column": "price"
+                },
+                "sleeveType": {
+                  "column": "sleeveType"
+                },
+                "style": {
+                  "column": "style"
                 }
               },
               "namespaceId": "public",
@@ -895,6 +925,11 @@
                   "dataType": "pg/text",
                   "nullable": true
                 },
+                "fabric": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
                 "id": {
                   "codecId": "pg/int4@1",
                   "dataType": "pg/int4",
@@ -913,6 +948,16 @@
                   "codecId": "pg/float8@1",
                   "dataType": "pg/float8",
                   "nullable": false
+                },
+                "sleeveType": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
+                "style": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
                 }
               },
               "foreignKeys": [
@@ -1186,7 +1231,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "12fb472e2f3e81a49832911a12f860033786002f01e97defdb1266181fea72e8"
+    "storageHash": "6f207767dd28788f4b826cc0e507a50367886fe7065d03108fe0901f7b8d3218"
   },
   "capabilities": {
     "postgres": {

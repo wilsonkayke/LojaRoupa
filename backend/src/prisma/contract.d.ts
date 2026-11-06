@@ -23,7 +23,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'12fb472e2f3e81a49832911a12f860033786002f01e97defdb1266181fea72e8'>;
+  StorageHashBase<'6f207767dd28788f4b826cc0e507a50367886fe7065d03108fe0901f7b8d3218'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
   ProfileHashBase<'3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2'>;
@@ -368,9 +368,12 @@ export namespace Models {
   export type public_Product = {
     categoryId: FieldOutputTypes['public']['Product']['categoryId'];
     description: FieldOutputTypes['public']['Product']['description'];
+    fabric: FieldOutputTypes['public']['Product']['fabric'];
     id: FieldOutputTypes['public']['Product']['id'];
     name: FieldOutputTypes['public']['Product']['name'];
     price: FieldOutputTypes['public']['Product']['price'];
+    sleeveType: FieldOutputTypes['public']['Product']['sleeveType'];
+    style: FieldOutputTypes['public']['Product']['style'];
     category: public_Category;
     images: public_ProductImage[];
     orderItems: public_OrderItem[];
@@ -613,6 +616,12 @@ type ContractBase = Omit<
                   readonly nullable: true;
                   readonly many: false;
                 };
+                readonly fabric: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
                 readonly id: {
                   readonly dataType: 'pg/int4';
                   readonly codecId: 'pg/int4@1';
@@ -633,6 +642,18 @@ type ContractBase = Omit<
                   readonly dataType: 'pg/float8';
                   readonly codecId: 'pg/float8@1';
                   readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly sleeveType: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly style: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
                   readonly many: false;
                 };
               };
@@ -1035,6 +1056,10 @@ type ContractBase = Omit<
                 readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
+              readonly fabric: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
               readonly id: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
@@ -1046,6 +1071,14 @@ type ContractBase = Omit<
               readonly price: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/float8@1' };
+              };
+              readonly sleeveType: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly style: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
             };
             readonly relations: {
@@ -1101,9 +1134,12 @@ type ContractBase = Omit<
               readonly fields: {
                 readonly categoryId: { readonly column: 'categoryId' };
                 readonly description: { readonly column: 'description' };
+                readonly fabric: { readonly column: 'fabric' };
                 readonly id: { readonly column: 'id' };
                 readonly name: { readonly column: 'name' };
                 readonly price: { readonly column: 'price' };
+                readonly sleeveType: { readonly column: 'sleeveType' };
+                readonly style: { readonly column: 'style' };
               };
             };
           };

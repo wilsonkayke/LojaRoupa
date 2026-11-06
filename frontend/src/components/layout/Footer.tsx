@@ -16,7 +16,7 @@ export default function Footer() {
           <div className="lg:col-span-2">
             <div className="mb-6">
               <Image
-                src="/imagens/logo.png"
+                src="/imagens/"
                 alt="Logo da marca"
                 width={140}
                 height={50}
