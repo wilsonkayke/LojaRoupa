@@ -1,91 +1,540 @@
 // use prisma-8
 
-model Product {
-  id          Int      @id @default(autoincrement())
-  name        String
-  description String?
-  price       Float
+// =============================================================================
+// LojaRoupa — contrato de dados (PostgreSQL)
+//
+// Convenções:
+// - Dinheiro: Money = Numeric(12, 2). Nunca Float.
+// - Colunas mantêm o nome do campo (camelCase); nos @@check os identificadores
+//   são citados entre aspas duplas.
+// - Regras que o banco não expressa sozinho estão marcadas com "SERVIÇO:" e
+//   devem ser garantidas pelos serviços NestJS (em transação).
+// =============================================================================
 
-  style       String?
-  sleeveType  String?
-  fabric      String?
-
-  categoryId  Int
-  category    Category @relation(fields: [categoryId], references: [id])
-
-  variants    ProductVariant[]
-  images      ProductImage[]
-  orderItems  OrderItem[]
+types {
+  Money = Numeric(12, 2)
 }
 
-model ProductVariant {
-  id        Int     @id @default(autoincrement())
-  size      String
-  stock     Int
-
-  product   Product @relation(fields: [productId], references: [id])
-  productId Int
+model mixin Timestamps {
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @onCreate(now()) @onUpdate(now())
 }
+
+// -----------------------------------------------------------------------------
+// Enums
+// -----------------------------------------------------------------------------
+
+enum ProductType {
+  @@type("pg/text@1")
+  SIMPLE = "SIMPLE"
+  KIT    = "KIT"
+}
+
+enum UserRole {
+  @@type("pg/text@1")
+  OWNER   = "OWNER"
+  MANAGER = "MANAGER"
+  SELLER  = "SELLER"
+}
+
+enum SalesChannel {
+  @@type("pg/text@1")
+  SITE     = "SITE"
+  WHATSAPP = "WHATSAPP"
+  PDV      = "PDV"
+}
+
+enum OrderStatus {
+  @@type("pg/text@1")
+  PENDING   = "PENDING"
+  ACCEPTED  = "ACCEPTED"
+  PREPARING = "PREPARING"
+  READY     = "READY"
+  COMPLETED = "COMPLETED"
+  CANCELED  = "CANCELED"
+  EXPIRED   = "EXPIRED"
+}
+
+enum PaymentStatus {
+  @@type("pg/text@1")
+  UNPAID         = "UNPAID"
+  PARTIALLY_PAID = "PARTIALLY_PAID"
+  PAID           = "PAID"
+  REFUNDED       = "REFUNDED"
+}
+
+enum DeliveryStatus {
+  @@type("pg/text@1")
+  PENDING          = "PENDING"
+  READY_FOR_PICKUP = "READY_FOR_PICKUP"
+  OUT_FOR_DELIVERY = "OUT_FOR_DELIVERY"
+  DELIVERED        = "DELIVERED"
+  CANCELED         = "CANCELED"
+}
+
+enum DeliveryMethod {
+  @@type("pg/text@1")
+  PICKUP   = "PICKUP"
+  DELIVERY = "DELIVERY"
+}
+
+// Diferencia frete grátis (FREE, valor 0) de frete ainda indefinido
+// (PENDING_NEGOTIATION, valor NULL).
+enum DeliveryFeeStatus {
+  @@type("pg/text@1")
+  NOT_APPLICABLE      = "NOT_APPLICABLE"
+  CALCULATED          = "CALCULATED"
+  FREE                = "FREE"
+  PENDING_NEGOTIATION = "PENDING_NEGOTIATION"
+  NEGOTIATED          = "NEGOTIATED"
+}
+
+enum OrderItemType {
+  @@type("pg/text@1")
+  SIMPLE = "SIMPLE"
+  KIT    = "KIT"
+}
+
+enum ReservationStatus {
+  @@type("pg/text@1")
+  ACTIVE   = "ACTIVE"
+  CONSUMED = "CONSUMED"
+  RELEASED = "RELEASED"
+  EXPIRED  = "EXPIRED"
+}
+
+enum StockMovementType {
+  @@type("pg/text@1")
+  PURCHASE    = "PURCHASE"
+  SALE        = "SALE"
+  RETURN      = "RETURN"
+  ADJUSTMENT  = "ADJUSTMENT"
+  LOSS        = "LOSS"
+  RESERVE     = "RESERVE"
+  RELEASE     = "RELEASE"
+}
+
+enum PaymentMethod {
+  @@type("pg/text@1")
+  PIX    = "PIX"
+  CASH   = "CASH"
+  CREDIT = "CREDIT"
+  DEBIT  = "DEBIT"
+}
+
+enum PaymentRecordStatus {
+  @@type("pg/text@1")
+  PENDING   = "PENDING"
+  CONFIRMED = "CONFIRMED"
+  FAILED    = "FAILED"
+  REFUNDED  = "REFUNDED"
+  CANCELED  = "CANCELED"
+}
+
+enum PrintJobType {
+  @@type("pg/text@1")
+  ORIGINAL = "ORIGINAL"
+  REPRINT  = "REPRINT"
+}
+
+enum PrintJobStatus {
+  @@type("pg/text@1")
+  QUEUED   = "QUEUED"
+  PRINTING = "PRINTING"
+  PRINTED  = "PRINTED"
+  FAILED   = "FAILED"
+  CANCELED = "CANCELED"
+}
+
+// -----------------------------------------------------------------------------
+// Catálogo
+// -----------------------------------------------------------------------------
 
 model Category {
-  id       Int       @id @default(autoincrement())
-  name     String    @unique
-  products Product[]
+  id     Int     @id @default(autoincrement())
+  name   String  @unique
+  active Boolean @default(true)
+  products ProductCategory[]
+  +Timestamps
+}
+
+model Product {
+  id               Int         @id @default(autoincrement())
+  type             ProductType @default(SIMPLE)
+  name             String
+  description      String?
+  salePrice        Money
+  // Somente conjuntos (KIT): preço promocional do conjunto.
+  promotionalPrice Money?
+  active           Boolean     @default(true)
+  style            String?
+  sleeveType       String?
+  fabric           String?
+  categories       ProductCategory[]
+  images           ProductImage[]
+  variants         ProductVariant[]
+  kitComponents    KitComponent[]     @relation("KitComponents")
+  componentOf      KitComponent[]     @relation("ComponentOf")
+  +Timestamps
+
+  @@index([type, active])
+  @@check(expression: sql`"salePrice" >= 0`, name: "product_sale_price_non_negative")
+  @@check(expression: sql`"promotionalPrice" IS NULL OR ("type" = 'KIT' AND "promotionalPrice" >= 0)`, name: "product_promo_price_kit_only")
+}
+
+// Produto ↔ categoria (N:N explícito).
+model ProductCategory {
+  productId  Int
+  product    Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  categoryId Int
+  category   Category @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+
+  @@id([productId, categoryId])
+  @@index([categoryId])
 }
 
 model ProductImage {
   id        Int     @id @default(autoincrement())
   url       String
+  altText   String?
   position  Int     @default(0)
   isMain    Boolean @default(false)
-
   productId Int
-  product   Product @relation(fields: [productId], references: [id])
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([productId, position])
+  // No máximo uma imagem principal por produto.
+  @@index([productId], where: sql`("isMain" = true)`, unique: true, name: "product_image_single_main")
+  @@check(expression: sql`"position" >= 0`, name: "product_image_position_non_negative")
 }
 
+// SKU vendável. SERVIÇO: apenas produtos SIMPLE possuem variações.
+model ProductVariant {
+  id            Int     @id @default(autoincrement())
+  sku           String  @unique
+  color         String
+  // Textual para aceitar "P", "M", "38", "38/39" etc.
+  size          String
+  costPrice     Money
+  // Estoque compartilhado entre todos os canais.
+  physicalStock Int     @default(0)
+  reservedStock Int     @default(0)
+  active        Boolean @default(true)
+  productId     Int
+  product       Product @relation(fields: [productId], references: [id], onDelete: Restrict)
+  +Timestamps
+  reservations  StockReservation[]
+  movements     StockMovement[]
+
+  @@unique([productId, color, size])
+  @@check(expression: sql`"costPrice" >= 0`, name: "variant_cost_non_negative")
+  @@check(expression: sql`"physicalStock" >= 0`, name: "variant_physical_non_negative")
+  @@check(expression: sql`"reservedStock" >= 0`, name: "variant_reserved_non_negative")
+  @@check(expression: sql`"reservedStock" <= "physicalStock"`, name: "variant_reserved_le_physical")
+}
+
+// Componente de um conjunto. A variação é escolhida independentemente na venda.
+// SERVIÇO: kitProduct deve ser KIT e componentProduct deve ser SIMPLE
+// (impede conjuntos aninhados; o banco só impede auto-referência).
+model KitComponent {
+  id                 Int     @id @default(autoincrement())
+  quantity           Int     @default(1)
+  kitProductId       Int
+  kitProduct         Product @relation("KitComponents", fields: [kitProductId], references: [id], onDelete: Cascade)
+  componentProductId Int
+  componentProduct   Product @relation("ComponentOf", fields: [componentProductId], references: [id], onDelete: Restrict)
+
+  @@unique([kitProductId, componentProductId])
+  @@index([componentProductId])
+  @@check(expression: sql`"quantity" > 0`, name: "kit_component_quantity_positive")
+  @@check(expression: sql`"kitProductId" <> "componentProductId"`, name: "kit_component_not_self")
+}
+
+// -----------------------------------------------------------------------------
+// Pessoas
+// -----------------------------------------------------------------------------
+
+// Operadores internos (proprietário, gerente, vendedor). Compradores não são User.
 model User {
   id           Int      @id @default(autoincrement())
   name         String
-  email        String   @unique
+  login        String   @unique
   passwordHash String
-  role         UserRole @default(CUSTOMER)
-
-  orders       Order[]
+  role         UserRole @default(SELLER)
+  active       Boolean  @default(true)
+  +Timestamps
 }
 
-enum UserRole {
-  CUSTOMER
-  ADMIN
+// Comprador opcional (cadastro não obrigatório). O pedido guarda cópia histórica.
+model Customer {
+  id        Int     @id @default(autoincrement())
+  name      String
+  phone     String? @unique
+  email     String?
+  orders    Order[]
+  +Timestamps
+
+  @@index([name])
 }
+
+// -----------------------------------------------------------------------------
+// Entregas
+// -----------------------------------------------------------------------------
+
+model DeliveryZone {
+  id           Int     @id @default(autoincrement())
+  // UF (sigla de 2 letras maiúsculas).
+  state        String
+  city         String
+  neighborhood String
+  fee          Money
+  active       Boolean @default(true)
+  +Timestamps
+
+  @@unique([state, city, neighborhood])
+  @@check(expression: sql`"state" ~ '^[A-Z]{2}$'`, name: "delivery_zone_state_uf")
+  @@check(expression: sql`btrim("city") <> '' AND btrim("neighborhood") <> ''`, name: "delivery_zone_location_not_blank")
+  @@check(expression: sql`"fee" >= 0`, name: "delivery_zone_fee_non_negative")
+}
+
+// -----------------------------------------------------------------------------
+// Pedidos
+// -----------------------------------------------------------------------------
 
 model Order {
-  id        Int         @id @default(autoincrement())
-  total     Float
-  status    OrderStatus @default(PENDING)
+  id                Int            @id @default(autoincrement())
+  // Idempotência: chave enviada pelo cliente/PDV na criação.
+  idempotencyKey    String         @unique
+  channel           SalesChannel
+  status            OrderStatus    @default(PENDING)
+  paymentStatus     PaymentStatus  @default(UNPAID)
+  deliveryStatus    DeliveryStatus @default(PENDING)
 
-  userId    Int
-  user      User        @relation(fields: [userId], references: [id])
+  // Comprador (cadastro opcional) + dados históricos.
+  customerId        Int?
+  customer          Customer?      @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  customerName      String?
+  customerPhone     String?
 
-  items     OrderItem[]
+  // Operadores: vendedor (comissão/atendimento) e operador de caixa (PDV).
+  sellerId          Int?
+  seller            User?          @relation("OrderSeller", fields: [sellerId], references: [id], onDelete: Restrict)
+  cashierId         Int?
+  cashier           User?          @relation("OrderCashier", fields: [cashierId], references: [id], onDelete: Restrict)
+  acceptedById      Int?
+  acceptedBy        User?          @relation("OrderAcceptedBy", fields: [acceptedById], references: [id], onDelete: Restrict)
+  acceptedAt        DateTime?
+
+  // Entrega (endereço histórico).
+  deliveryMethod       DeliveryMethod    @default(PICKUP)
+  deliveryZoneId       Int?
+  deliveryZone         DeliveryZone?     @relation(fields: [deliveryZoneId], references: [id], onDelete: SetNull)
+  deliveryFeeStatus    DeliveryFeeStatus @default(NOT_APPLICABLE)
+  deliveryFee          Money?
+  deliveryZipCode      String?
+  deliveryStreet       String?
+  deliveryNumber       String?
+  deliveryComplement   String?
+  deliveryNeighborhood String?
+  deliveryCity         String?
+  deliveryState        String?
+  deliveryReference    String?
+  deliveredAt          DateTime?
+
+  // Totais (calculados pelo serviço).
+  subtotal          Money
+  discountTotal     Money          @default(0)
+  total             Money
+  notes             String?
+  items             OrderItem[]
+  payments          Payment[]
+  reservations      StockReservation[]
+  printJobs         PrintJob[]
+  canceledAt        DateTime?
+  +Timestamps
+
+  @@index([channel, createdAt])
+  @@index([status, createdAt])
+  @@index([paymentStatus])
+  @@index([customerId])
+  @@index([customerPhone])
+  @@index([sellerId])
+  @@check(expression: sql`"subtotal" >= 0 AND "discountTotal" >= 0 AND "total" >= 0`, name: "order_totals_non_negative")
+  @@check(expression: sql`"deliveryFee" IS NULL OR "deliveryFee" >= 0`, name: "order_delivery_fee_non_negative")
+  // SITE/WHATSAPP: nome e telefone obrigatórios e não vazios. PDV pode ser anônimo.
+  @@check(expression: sql`"channel" = 'PDV' OR ("customerName" IS NOT NULL AND btrim("customerName") <> '' AND "customerPhone" IS NOT NULL AND btrim("customerPhone") <> '')`, name: "order_remote_requires_buyer_contact")
+  // Retirada: sem frete. Entrega: status de frete definido e endereço completo
+  // (rua, número — aceita "S/N" —, bairro, cidade e UF não vazios).
+  @@check(expression: sql`("deliveryMethod" = 'PICKUP' AND "deliveryFeeStatus" = 'NOT_APPLICABLE' AND "deliveryFee" IS NULL) OR ("deliveryMethod" = 'DELIVERY' AND "deliveryFeeStatus" <> 'NOT_APPLICABLE' AND btrim(coalesce("deliveryStreet", '')) <> '' AND btrim(coalesce("deliveryNumber", '')) <> '' AND btrim(coalesce("deliveryNeighborhood", '')) <> '' AND btrim(coalesce("deliveryCity", '')) <> '' AND "deliveryState" IS NOT NULL)`, name: "order_delivery_consistency")
+  @@check(expression: sql`"deliveryState" IS NULL OR "deliveryState" ~ '^[A-Z]{2}$'`, name: "order_delivery_state_uf")
+  // Frete indefinido = NULL; grátis = 0; demais = valor informado.
+  @@check(expression: sql`("deliveryFeeStatus" IN ('NOT_APPLICABLE', 'PENDING_NEGOTIATION') AND "deliveryFee" IS NULL) OR ("deliveryFeeStatus" = 'FREE' AND "deliveryFee" IS NOT NULL AND "deliveryFee" = 0) OR ("deliveryFeeStatus" IN ('CALCULATED', 'NEGOTIATED') AND "deliveryFee" IS NOT NULL)`, name: "order_delivery_fee_status")
+  @@check(expression: sql`("acceptedAt" IS NULL) = ("acceptedById" IS NULL)`, name: "order_acceptance_pair")
 }
 
-enum OrderStatus {
-  PENDING
-  PAID
-  PROCESSING
-  SHIPPED
-  DELIVERED
-  CANCELED
-}
-
+// Linha do pedido: carrega preço e nome históricos. Um conjunto é UMA linha
+// (preço promocional uma vez); suas variações ficam em OrderItemVariant.
 model OrderItem {
-  id        Int     @id @default(autoincrement())
-  quantity  Int
-  unitPrice Float
+  id            Int           @id @default(autoincrement())
+  type          OrderItemType
+  quantity      Int
+  unitPrice     Money
+  totalPrice    Money
+  productName   String
+  orderId       Int
+  order         Order         @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  productId     Int
+  product       Product       @relation(fields: [productId], references: [id], onDelete: Restrict)
+  variants      OrderItemVariant[]
+  createdAt     DateTime      @default(now())
 
-  orderId   Int
-  order     Order   @relation(fields: [orderId], references: [id])
+  @@index([orderId])
+  @@index([productId])
+  @@check(expression: sql`"quantity" > 0`, name: "order_item_quantity_positive")
+  @@check(expression: sql`"unitPrice" >= 0 AND "totalPrice" >= 0`, name: "order_item_prices_non_negative")
+}
 
-  productId Int
-  product   Product @relation(fields: [productId], references: [id])
+// Variação efetivamente vendida dentro de uma linha (1 para SIMPLE; 1 por
+// componente para KIT).
+// allocatedTotal: parcela histórica proporcional do valor líquido da linha
+// atribuída a esta variação (rateio do preço promocional em kits). É apenas
+// informativo/analítico: NÃO entra novamente no total do pedido.
+// SERVIÇO: Σ allocatedTotal das variações = OrderItem.totalPrice (valor
+// líquido da linha), com o resto do arredondamento no último componente;
+// quantity = OrderItem.quantity × KitComponent.quantity.
+model OrderItemVariant {
+  id              Int            @id @default(autoincrement())
+  quantity        Int
+  sku             String
+  productName     String
+  color           String
+  size            String
+  unitCost        Money
+  allocatedTotal  Money
+  orderItemId     Int
+  orderItem       OrderItem      @relation(fields: [orderItemId], references: [id], onDelete: Restrict)
+  variantId       Int
+  variant         ProductVariant @relation(fields: [variantId], references: [id], onDelete: Restrict)
+  kitComponentId  Int?
+  kitComponent    KitComponent?  @relation(fields: [kitComponentId], references: [id], onDelete: SetNull)
+
+  @@index([orderItemId])
+  @@index([variantId])
+  @@check(expression: sql`"quantity" > 0`, name: "order_item_variant_quantity_positive")
+  @@check(expression: sql`"unitCost" >= 0`, name: "order_item_variant_cost_non_negative")
+  @@check(expression: sql`"allocatedTotal" >= 0`, name: "order_item_variant_allocated_non_negative")
+}
+
+// -----------------------------------------------------------------------------
+// Estoque
+// -----------------------------------------------------------------------------
+
+// Reserva por pedido. Expira em 30 min (default no banco). Linhas nunca são
+// apagadas; status registra consumo/liberação/expiração.
+// SERVIÇO: atualizar ProductVariant.reservedStock na mesma transação e expirar
+// reservas vencidas (job).
+model StockReservation {
+  id         Int               @id @default(autoincrement())
+  quantity   Int
+  status     ReservationStatus @default(ACTIVE)
+  expiresAt  DateTime          @default(sql`(now() + '00:30:00'::interval)`)
+  resolvedAt DateTime?
+  orderId    Int
+  order      Order             @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  variantId  Int
+  variant    ProductVariant    @relation(fields: [variantId], references: [id], onDelete: Restrict)
+  createdAt  DateTime          @default(now())
+
+  @@index([orderId])
+  @@index([variantId, status])
+  @@index([status, expiresAt])
+  // Uma reserva ACTIVE por pedido + SKU: quantidades são agregadas na mesma linha.
+  @@index([orderId, variantId], where: sql`("status" = 'ACTIVE')`, unique: true, name: "stock_reservation_single_active")
+  @@check(expression: sql`"quantity" > 0`, name: "stock_reservation_quantity_positive")
+  @@check(expression: sql`"expiresAt" > "createdAt"`, name: "stock_reservation_expiry_after_creation")
+}
+
+// Histórico imutável. quantity é o delta (positivo entra, negativo sai).
+model StockMovement {
+  id                 Int               @id @default(autoincrement())
+  type               StockMovementType
+  quantity           Int
+  physicalStockAfter Int
+  reservedStockAfter Int
+  reason             String
+  variantId          Int
+  variant            ProductVariant    @relation(fields: [variantId], references: [id], onDelete: Restrict)
+  userId             Int?
+  user               User?             @relation(fields: [userId], references: [id], onDelete: Restrict)
+  orderId            Int?
+  order              Order?            @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  reservationId      Int?
+  reservation        StockReservation? @relation(fields: [reservationId], references: [id], onDelete: Restrict)
+  createdAt          DateTime          @default(now())
+
+  @@index([variantId, createdAt])
+  @@index([orderId])
+  @@index([userId])
+  @@check(expression: sql`"quantity" <> 0`, name: "stock_movement_quantity_non_zero")
+  @@check(expression: sql`"physicalStockAfter" >= 0 AND "reservedStockAfter" >= 0 AND "reservedStockAfter" <= "physicalStockAfter"`, name: "stock_movement_balance_valid")
+}
+
+// -----------------------------------------------------------------------------
+// Pagamentos (vários por pedido = pagamento misto)
+// -----------------------------------------------------------------------------
+
+model Payment {
+  id             Int                 @id @default(autoincrement())
+  idempotencyKey String              @unique
+  method         PaymentMethod
+  status         PaymentRecordStatus @default(PENDING)
+  // Valor abatido do pedido.
+  amount         Money
+  // Dinheiro: valor entregue pelo comprador e troco.
+  receivedAmount Money?
+  changeAmount   Money               @default(0)
+  installments   Int                 @default(1)
+  externalId     String?
+  paidAt         DateTime?
+  orderId        Int
+  order          Order               @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  receivedById   Int?
+  receivedBy     User?               @relation(fields: [receivedById], references: [id], onDelete: Restrict)
+  +Timestamps
+
+  @@index([orderId])
+  @@index([method, createdAt])
+  @@check(expression: sql`"amount" > 0`, name: "payment_amount_positive")
+  @@check(expression: sql`"changeAmount" >= 0`, name: "payment_change_non_negative")
+  @@check(expression: sql`("method" = 'CASH' AND "receivedAmount" IS NOT NULL AND "receivedAmount" >= "amount" AND "changeAmount" = "receivedAmount" - "amount") OR ("method" <> 'CASH' AND "changeAmount" = 0)`, name: "payment_cash_change")
+  @@check(expression: sql`"installments" >= 1 AND ("method" = 'CREDIT' OR "installments" = 1)`, name: "payment_installments")
+}
+
+// -----------------------------------------------------------------------------
+// Impressão
+// -----------------------------------------------------------------------------
+
+// SERVIÇO: só enfileirar após o aceite (Order.acceptedAt) e incrementar attempts.
+model PrintJob {
+  id            Int            @id @default(autoincrement())
+  type          PrintJobType   @default(ORIGINAL)
+  status        PrintJobStatus @default(QUEUED)
+  attempts      Int            @default(0)
+  maxAttempts   Int            @default(3)
+  lastError     String?
+  lastAttemptAt DateTime?
+  printedAt     DateTime?
+  orderId       Int
+  order         Order          @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  requestedById Int?
+  requestedBy   User?          @relation(fields: [requestedById], references: [id], onDelete: Restrict)
+  +Timestamps
+
+  @@index([status, createdAt])
+  @@index([orderId])
+  // Uma única impressão original por pedido; reimpressões ilimitadas.
+  @@index([orderId], where: sql`("type" = 'ORIGINAL')`, unique: true, name: "print_job_single_original")
+  @@check(expression: sql`"attempts" >= 0 AND "maxAttempts" >= 1`, name: "print_job_attempts_valid")
+  @@check(expression: sql`"status" <> 'PRINTED' OR "printedAt" IS NOT NULL`, name: "print_job_printed_at")
 }
