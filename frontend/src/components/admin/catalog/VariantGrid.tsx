@@ -12,6 +12,7 @@ import {
   addSizes,
   cellKey,
   COLOR_PRESETS,
+  costLocked,
   hasColor,
   hasSize,
   isInt,
@@ -509,6 +510,8 @@ export function VariantDetails({
                       value={cell.costPrice}
                       onChange={(e) => patch(color, size, { costPrice: e.target.value })}
                       placeholder="0,00"
+                      disabled={costLocked(cell)}
+                      title={costLocked(cell) ? "Custo médio controlado pelo estoque: a variação já possui movimentações." : undefined}
                       className={`${input} tabular-nums ${errors[`${key}:cost`] ? "border-red-500" : ""}`}
                     />
                     {errors[`${key}:cost`] && <p className="mt-0.5 text-xs text-red-600">{errors[`${key}:cost`]}</p>}

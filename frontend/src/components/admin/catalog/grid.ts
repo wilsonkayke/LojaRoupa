@@ -122,9 +122,15 @@ export function followsDefault(cellCost: string, defaultCost: string): boolean {
   return a !== null && a === parseMoneyInput(defaultCost);
 }
 
+/**
+ * After any stock movement the cost is the moving average kept by the stock
+ * module: the product form shows it read-only and never changes it.
+ */
+export const costLocked = (c: GridCell) => !!c.variantId && !!c.hasHistory;
+
 /** Variants whose cost differs from the default (they are never overwritten silently). */
 export function individualCostCount(grid: GridState, defaultCost: string): number {
-  return Object.values(grid.cells).filter((c) => !followsDefault(c.costPrice, defaultCost)).length;
+  return Object.values(grid.cells).filter((c) => !costLocked(c) && !followsDefault(c.costPrice, defaultCost)).length;
 }
 
 /**
@@ -135,7 +141,7 @@ export function individualCostCount(grid: GridState, defaultCost: string): numbe
 export function applyDefaultCost(grid: GridState, previous: string, next: string, overwriteIndividual = false): GridState {
   const cells: Record<string, GridCell> = {};
   for (const [k, c] of Object.entries(grid.cells)) {
-    cells[k] = overwriteIndividual || followsDefault(c.costPrice, previous) ? { ...c, costPrice: next } : c;
+    cells[k] = !costLocked(c) && (overwriteIndividual || followsDefault(c.costPrice, previous)) ? { ...c, costPrice: next } : c;
   }
   return { ...grid, cells };
 }

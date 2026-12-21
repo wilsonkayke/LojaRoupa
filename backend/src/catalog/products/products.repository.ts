@@ -197,11 +197,11 @@ export class ProductsRepository {
 
   async lockVariant(tx: Tx, productId: number, variantId: number) {
     const rows = await tx.query(
-      tx.raw.sql`SELECT v.id, v.sku,
+      tx.raw.sql`SELECT v.id, v.sku, v."costPrice"::text AS "costPrice",
             (EXISTS (SELECT 1 FROM "StockMovement" m WHERE m."variantId" = v.id)
               OR EXISTS (SELECT 1 FROM "OrderItemVariant" o WHERE o."variantId" = v.id)) AS "hasHistory"
           FROM "ProductVariant" v WHERE v.id = ${variantId} AND v."productId" = ${productId} FOR UPDATE OF v`
-        .returnsRow({ id: 'pg/int4@1', sku: 'pg/text@1', hasHistory: 'pg/bool@1' })
+        .returnsRow({ id: 'pg/int4@1', sku: 'pg/text@1', costPrice: 'pg/text@1', hasHistory: 'pg/bool@1' })
         .build(),
     );
     return rows[0] ?? null;

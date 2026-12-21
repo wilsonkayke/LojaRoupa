@@ -64,3 +64,16 @@ test("custo em branco segue o padrão; formatos equivalentes também", () => {
   g = applyDefaultCost(g, "39,90", "45,00"); // "39,9" == "39,90"
   assert.equal(g.cells[cellKey("Verde", "M")].costPrice, "45,00");
 });
+
+test("custo de variação com movimentações nunca é alterado pelo custo padrão", () => {
+  let g = filledGrid();
+  const locked = g.cells[cellKey("Preto", "P")];
+  locked.variantId = 10;
+  locked.hasHistory = true;
+  g = applyDefaultCost(g, "40,00", "50,00");
+  assert.equal(g.cells[cellKey("Preto", "P")].costPrice, "40,00");
+  assert.equal(g.cells[cellKey("Preto", "M")].costPrice, "50,00");
+  g = applyDefaultCost(g, "50,00", "60,00", true);
+  assert.equal(g.cells[cellKey("Preto", "P")].costPrice, "40,00");
+  assert.equal(individualCostCount(g, "60,00"), 0);
+});

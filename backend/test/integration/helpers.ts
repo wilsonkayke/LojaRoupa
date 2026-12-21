@@ -148,6 +148,7 @@ export function createPdvOrder(tx: Tx) {
   );
 }
 
+/** Application tables of the contract (contract.prisma). T02 checks the database has exactly these. */
 export const EXPECTED_TABLES = [
   'Category',
   'Customer',
@@ -163,34 +164,43 @@ export const EXPECTED_TABLES = [
   'ProductImage',
   'ProductVariant',
   'StockMovement',
+  'StockOperation',
   'StockReservation',
   'User',
 ] as const;
 
-/** Row count per application table (read-only), used as rollback evidence. */
-export async function tableCounts(): Promise<Record<string, number>> {
+/** Raw SQL from a trusted string (only whitelisted identifiers from EXPECTED_TABLES are interpolated). */
+function trustedSql(sql: string) {
+  return db.raw.sql(Object.assign([sql], { raw: [sql] }) as unknown as TemplateStringsArray);
+}
+
+/** Expected tables that exist right now (StockOperation is absent until 20261221T0335_stock_management is applied). */
+export async function existingExpectedTables(): Promise<string[]> {
   const rows = await db.query(
-    db.raw.sql`SELECT
-        (SELECT count(*) FROM "Category")::int AS "Category",
-        (SELECT count(*) FROM "Customer")::int AS "Customer",
-        (SELECT count(*) FROM "DeliveryZone")::int AS "DeliveryZone",
-        (SELECT count(*) FROM "KitComponent")::int AS "KitComponent",
-        (SELECT count(*) FROM "Order")::int AS "Order",
-        (SELECT count(*) FROM "OrderItem")::int AS "OrderItem",
-        (SELECT count(*) FROM "OrderItemVariant")::int AS "OrderItemVariant",
-        (SELECT count(*) FROM "Payment")::int AS "Payment",
-        (SELECT count(*) FROM "PrintJob")::int AS "PrintJob",
-        (SELECT count(*) FROM "Product")::int AS "Product",
-        (SELECT count(*) FROM "ProductCategory")::int AS "ProductCategory",
-        (SELECT count(*) FROM "ProductImage")::int AS "ProductImage",
-        (SELECT count(*) FROM "ProductVariant")::int AS "ProductVariant",
-        (SELECT count(*) FROM "StockMovement")::int AS "StockMovement",
-        (SELECT count(*) FROM "StockReservation")::int AS "StockReservation",
-        (SELECT count(*) FROM "User")::int AS "User"`
-      .returnsRow({ Category: 'pg/int4@1', Customer: 'pg/int4@1', DeliveryZone: 'pg/int4@1', KitComponent: 'pg/int4@1', Order: 'pg/int4@1', OrderItem: 'pg/int4@1', OrderItemVariant: 'pg/int4@1', Payment: 'pg/int4@1', PrintJob: 'pg/int4@1', Product: 'pg/int4@1', ProductCategory: 'pg/int4@1', ProductImage: 'pg/int4@1', ProductVariant: 'pg/int4@1', StockMovement: 'pg/int4@1', StockReservation: 'pg/int4@1', User: 'pg/int4@1' })
+    db.raw.sql`SELECT table_name::text AS name FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE'`
+      .returnsRow({ name: 'pg/text@1' })
       .build(),
   );
-  return { ...rows[0]! };
+  const present = new Set(rows.map((r) => r.name));
+  return EXPECTED_TABLES.filter((t) => present.has(t));
+}
+
+/**
+ * Row count of every expected table (read-only), used as rollback evidence.
+ * A table that does not exist yet is reported as null (never silently left
+ * out); only non-null entries are real verifications (see verifiedTables).
+ */
+export async function tableCounts(): Promise<Record<string, number | null>> {
+  const existing = new Set(await existingExpectedTables());
+  const cols = EXPECTED_TABLES.map((t) => (existing.has(t) ? `(SELECT count(*) FROM "public"."${t}")::int AS "${t}"` : `NULL::int AS "${t}"`)).join(', ');
+  const codecs = Object.fromEntries(EXPECTED_TABLES.map((t) => [t, 'pg/int4@1' as const]));
+  const rows = await db.query(trustedSql(`SELECT ${cols}`).returnsRow(codecs).build());
+  return { ...(rows[0] as Record<string, number | null>) };
+}
+
+/** Tables whose row count was actually read in a tableCounts() result. */
+export function verifiedTables(counts: Record<string, number | null>): string[] {
+  return EXPECTED_TABLES.filter((t) => counts[t] !== null && counts[t] !== undefined);
 }
 
 /** Counts rows left behind by this run's TAG (must be 0 after the suite). */
@@ -209,5 +219,12 @@ export async function leftoverRows(): Promise<number> {
       .returnsRow({ n: 'pg/int4@1' })
       .build(),
   );
-  return rows[0]!.n;
+  let n = rows[0]!.n;
+  if ((await existingExpectedTables()).includes('StockOperation')) {
+    const ops = await db.query(
+      db.raw.sql`SELECT count(*)::int AS n FROM "StockOperation" WHERE "idempotencyKey" LIKE ${like} OR reason LIKE ${like}`.returnsRow({ n: 'pg/int4@1' }).build(),
+    );
+    n += ops[0]!.n;
+  }
+  return n;
 }

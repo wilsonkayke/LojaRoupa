@@ -23,7 +23,7 @@ export function Dialog({
   onClose: () => void;
   children?: React.ReactNode;
   footer?: React.ReactNode;
-  size?: "sm" | "md";
+  size?: "sm" | "md" | "lg";
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
@@ -43,7 +43,7 @@ export function Dialog({
         e.preventDefault();
         onClose();
       }}
-      className={`m-auto w-[calc(100%-2rem)] rounded-lg border border-slate-200 bg-white p-0 text-slate-900 shadow-xl backdrop:bg-slate-900/50 ${size === "sm" ? "max-w-sm" : "max-w-lg"}`}
+      className={`m-auto w-[calc(100%-2rem)] rounded-lg border border-slate-200 bg-white p-0 text-slate-900 shadow-xl backdrop:bg-slate-900/50 ${size === "sm" ? "max-w-sm" : size === "lg" ? "max-w-5xl" : "max-w-lg"}`}
     >
       {open && (
         <div className="flex max-h-[85vh] flex-col">

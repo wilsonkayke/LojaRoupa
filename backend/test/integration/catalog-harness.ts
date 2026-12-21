@@ -11,6 +11,7 @@
  * the very same tests run against the real tables.
  */
 import { readdirSync, readFileSync } from 'node:fs';
+import { migrationState } from './migration-state';
 import { randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
@@ -27,7 +28,7 @@ import { createUser, exec, type Tx } from './helpers';
 export const FRONTEND = 'http://localhost:3000';
 
 /** Tables recreated in shadow mode. Foreign keys are kept only between them. */
-const SHADOW = ['Category', 'Product', 'ProductCategory', 'ProductImage', 'ProductVariant', 'KitComponent', 'StockMovement', 'OrderItemVariant'];
+const SHADOW = ['Category', 'Product', 'ProductCategory', 'ProductImage', 'ProductVariant', 'KitComponent', 'StockMovement', 'StockOperation', 'OrderItemVariant'];
 
 interface Op {
   id: string;
@@ -44,14 +45,9 @@ function rawSql(tx: Tx, sql: string) {
 export type SchemaMode = 'migrated' | 'shadow';
 
 export async function prepareCatalogSchema(tx: Tx): Promise<SchemaMode> {
-  const rows = await tx.query(
-    // Marker of the LATEST catalog migration (20261221T0201): its unique index.
-    tx.raw.sql`SELECT EXISTS (SELECT 1 FROM pg_indexes
-        WHERE schemaname = 'public' AND indexname LIKE 'stock_movement_single_initial%') AS migrated`
-      .returnsRow({ migrated: 'pg/bool@1' })
-      .build(),
-  );
-  if (rows[0]!.migrated) return 'migrated';
+  // Real schema only when EVERY on-disk migration is applied (schema postchecks,
+  // not the mere existence of a table); otherwise replay them all as temp tables.
+  if ((await migrationState(tx)).allApplied) return 'migrated';
 
   // Every on-disk migration, in order (init + catalog increments).
   const dirs = readdirSync(new URL('../../migrations/app/', import.meta.url)).sort();

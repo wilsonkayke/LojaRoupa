@@ -1,0 +1,253 @@
+[
+  {
+    "id": "data.StockMovement.reservationHistoryCompatible",
+    "label": "Verify existing RESERVE/RELEASE movements satisfy the reservation rules",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [
+      {
+        "description": "every RESERVE/RELEASE movement has previous balances, the right sign, unchanged physical stock and a matching reserved delta",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM \"public\".\"StockMovement\" WHERE \"type\" IN ('RESERVE', 'RELEASE') AND (\"physicalStockBefore\" IS NULL OR \"physicalStockAfter\" <> \"physicalStockBefore\" OR \"reservedStockAfter\" - \"reservedStockBefore\" <> \"quantity\" OR (\"type\" = 'RESERVE' AND \"quantity\" <= 0) OR (\"type\" = 'RELEASE' AND \"quantity\" >= 0))) AS \"result\""
+      }
+    ],
+    "execute": [],
+    "postcheck": []
+  },
+  {
+    "id": "checkConstraint.StockMovement.stock_movement_release_negative_ff29c2fd",
+    "label": "Add check constraint \"stock_movement_release_negative_ff29c2fd\" on \"StockMovement\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "stock_movement_release_negative_ff29c2fd",
+        "table": "StockMovement"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"stock_movement_release_negative_ff29c2fd\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "stock_movement_release_negative_ff29c2fd",
+          "public",
+          "\"public\".\"StockMovement\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"stock_movement_release_negative_ff29c2fd\" on \"StockMovement\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"stock_movement_release_negative_ff29c2fd\"",
+        "sql": "ALTER TABLE \"public\".\"StockMovement\" ADD CONSTRAINT \"stock_movement_release_negative_ff29c2fd\" CHECK (\"type\" <> 'RELEASE' OR \"quantity\" < 0)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"stock_movement_release_negative_ff29c2fd\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "stock_movement_release_negative_ff29c2fd",
+          "public",
+          "\"public\".\"StockMovement\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.StockMovement.stock_movement_reservation_before_required_113c0642",
+    "label": "Add check constraint \"stock_movement_reservation_before_required_113c0642\" on \"StockMovement\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "stock_movement_reservation_before_required_113c0642",
+        "table": "StockMovement"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"stock_movement_reservation_before_required_113c0642\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "stock_movement_reservation_before_required_113c0642",
+          "public",
+          "\"public\".\"StockMovement\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"stock_movement_reservation_before_required_113c0642\" on \"StockMovement\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"stock_movement_reservation_before_required_113c0642\"",
+        "sql": "ALTER TABLE \"public\".\"StockMovement\" ADD CONSTRAINT \"stock_movement_reservation_before_required_113c0642\" CHECK (\"type\" NOT IN ('RESERVE', 'RELEASE') OR \"physicalStockBefore\" IS NOT NULL)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"stock_movement_reservation_before_required_113c0642\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "stock_movement_reservation_before_required_113c0642",
+          "public",
+          "\"public\".\"StockMovement\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.StockMovement.stock_movement_reservation_physical_unchanged_3dfaebf1",
+    "label": "Add check constraint \"stock_movement_reservation_physical_unchanged_3dfaebf1\" on \"StockMovement\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "stock_movement_reservation_physical_unchanged_3dfaebf1",
+        "table": "StockMovement"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"stock_movement_reservation_physical_unchanged_3dfaebf1\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "stock_movement_reservation_physical_unchanged_3dfaebf1",
+          "public",
+          "\"public\".\"StockMovement\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"stock_movement_reservation_physical_unchanged_3dfaebf1\" on \"StockMovement\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"stock_movement_reservation_physical_unchanged_3dfaebf1\"",
+        "sql": "ALTER TABLE \"public\".\"StockMovement\" ADD CONSTRAINT \"stock_movement_reservation_physical_unchanged_3dfaebf1\" CHECK (\"type\" NOT IN ('RESERVE', 'RELEASE') OR \"physicalStockAfter\" = \"physicalStockBefore\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"stock_movement_reservation_physical_unchanged_3dfaebf1\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "stock_movement_reservation_physical_unchanged_3dfaebf1",
+          "public",
+          "\"public\".\"StockMovement\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.StockMovement.stock_movement_reservation_reserved_delta_0ecc6508",
+    "label": "Add check constraint \"stock_movement_reservation_reserved_delta_0ecc6508\" on \"StockMovement\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "stock_movement_reservation_reserved_delta_0ecc6508",
+        "table": "StockMovement"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"stock_movement_reservation_reserved_delta_0ecc6508\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "stock_movement_reservation_reserved_delta_0ecc6508",
+          "public",
+          "\"public\".\"StockMovement\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"stock_movement_reservation_reserved_delta_0ecc6508\" on \"StockMovement\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"stock_movement_reservation_reserved_delta_0ecc6508\"",
+        "sql": "ALTER TABLE \"public\".\"StockMovement\" ADD CONSTRAINT \"stock_movement_reservation_reserved_delta_0ecc6508\" CHECK (\"type\" NOT IN ('RESERVE', 'RELEASE') OR \"reservedStockAfter\" - \"reservedStockBefore\" = \"quantity\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"stock_movement_reservation_reserved_delta_0ecc6508\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "stock_movement_reservation_reserved_delta_0ecc6508",
+          "public",
+          "\"public\".\"StockMovement\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.StockMovement.stock_movement_reserve_positive_03e8d22c",
+    "label": "Add check constraint \"stock_movement_reserve_positive_03e8d22c\" on \"StockMovement\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "stock_movement_reserve_positive_03e8d22c",
+        "table": "StockMovement"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"stock_movement_reserve_positive_03e8d22c\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "stock_movement_reserve_positive_03e8d22c",
+          "public",
+          "\"public\".\"StockMovement\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"stock_movement_reserve_positive_03e8d22c\" on \"StockMovement\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"stock_movement_reserve_positive_03e8d22c\"",
+        "sql": "ALTER TABLE \"public\".\"StockMovement\" ADD CONSTRAINT \"stock_movement_reserve_positive_03e8d22c\" CHECK (\"type\" <> 'RESERVE' OR \"quantity\" > 0)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"stock_movement_reserve_positive_03e8d22c\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "stock_movement_reserve_positive_03e8d22c",
+          "public",
+          "\"public\".\"StockMovement\"",
+          "c"
+        ]
+      }
+    ]
+  }
+]

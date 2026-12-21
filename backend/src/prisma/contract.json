@@ -60,6 +60,10 @@
       "model": "StockMovement",
       "namespace": "public"
     },
+    "StockOperation": {
+      "model": "StockOperation",
+      "namespace": "public"
+    },
     "StockReservation": {
       "model": "StockReservation",
       "namespace": "public"
@@ -350,6 +354,10 @@
                 "value": "PURCHASE"
               },
               {
+                "name": "MANUAL_OUT",
+                "value": "MANUAL_OUT"
+              },
+              {
                 "name": "SALE",
                 "value": "SALE"
               },
@@ -372,6 +380,35 @@
               {
                 "name": "RELEASE",
                 "value": "RELEASE"
+              }
+            ]
+          },
+          "StockOutReason": {
+            "codecId": "pg/text@1",
+            "members": [
+              {
+                "name": "DAMAGE",
+                "value": "DAMAGE"
+              },
+              {
+                "name": "LOSS",
+                "value": "LOSS"
+              },
+              {
+                "name": "THEFT",
+                "value": "THEFT"
+              },
+              {
+                "name": "INTERNAL_USE",
+                "value": "INTERNAL_USE"
+              },
+              {
+                "name": "GIFT",
+                "value": "GIFT"
+              },
+              {
+                "name": "OTHER",
+                "value": "OTHER"
               }
             ]
           },
@@ -2704,6 +2741,28 @@
           },
           "StockMovement": {
             "fields": {
+              "averageCostAfter": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/numeric@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 12,
+                    "scale": 2
+                  }
+                }
+              },
+              "averageCostBefore": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/numeric@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 12,
+                    "scale": 2
+                  }
+                }
+              },
               "createdAt": {
                 "nullable": false,
                 "type": {
@@ -2721,6 +2780,20 @@
                   "kind": "scalar"
                 }
               },
+              "note": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "operationId": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
               "orderId": {
                 "nullable": true,
                 "type": {
@@ -2728,8 +2801,28 @@
                   "kind": "scalar"
                 }
               },
+              "outReason": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                },
+                "valueSet": {
+                  "entityKind": "enum",
+                  "entityName": "StockOutReason",
+                  "namespaceId": "public",
+                  "plane": "domain"
+                }
+              },
               "physicalStockAfter": {
                 "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "physicalStockBefore": {
+                "nullable": true,
                 "type": {
                   "codecId": "pg/int4@1",
                   "kind": "scalar"
@@ -2763,6 +2856,13 @@
                   "kind": "scalar"
                 }
               },
+              "reservedStockBefore": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
               "type": {
                 "nullable": false,
                 "type": {
@@ -2774,6 +2874,17 @@
                   "entityName": "StockMovementType",
                   "namespaceId": "public",
                   "plane": "domain"
+                }
+              },
+              "unitCost": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/numeric@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 12,
+                    "scale": 2
+                  }
                 }
               },
               "userId": {
@@ -2792,6 +2903,22 @@
               }
             },
             "relations": {
+              "operation": {
+                "cardinality": "N:1",
+                "nullable": true,
+                "on": {
+                  "localFields": [
+                    "operationId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "StockOperation",
+                  "namespace": "public"
+                }
+              },
               "order": {
                 "cardinality": "N:1",
                 "nullable": true,
@@ -2859,17 +2986,35 @@
             },
             "storage": {
               "fields": {
+                "averageCostAfter": {
+                  "column": "averageCostAfter"
+                },
+                "averageCostBefore": {
+                  "column": "averageCostBefore"
+                },
                 "createdAt": {
                   "column": "createdAt"
                 },
                 "id": {
                   "column": "id"
                 },
+                "note": {
+                  "column": "note"
+                },
+                "operationId": {
+                  "column": "operationId"
+                },
                 "orderId": {
                   "column": "orderId"
                 },
+                "outReason": {
+                  "column": "outReason"
+                },
                 "physicalStockAfter": {
                   "column": "physicalStockAfter"
+                },
+                "physicalStockBefore": {
+                  "column": "physicalStockBefore"
                 },
                 "quantity": {
                   "column": "quantity"
@@ -2883,8 +3028,14 @@
                 "reservedStockAfter": {
                   "column": "reservedStockAfter"
                 },
+                "reservedStockBefore": {
+                  "column": "reservedStockBefore"
+                },
                 "type": {
                   "column": "type"
+                },
+                "unitCost": {
+                  "column": "unitCost"
                 },
                 "userId": {
                   "column": "userId"
@@ -2895,6 +3046,123 @@
               },
               "namespaceId": "public",
               "table": "StockMovement"
+            }
+          },
+          "StockOperation": {
+            "fields": {
+              "createdAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "idempotencyKey": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "kind": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                },
+                "valueSet": {
+                  "entityKind": "enum",
+                  "entityName": "StockMovementType",
+                  "namespaceId": "public",
+                  "plane": "domain"
+                }
+              },
+              "note": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "reason": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "requestHash": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "userId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "user": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "userId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "User",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "createdAt": {
+                  "column": "createdAt"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "idempotencyKey": {
+                  "column": "idempotencyKey"
+                },
+                "kind": {
+                  "column": "kind"
+                },
+                "note": {
+                  "column": "note"
+                },
+                "reason": {
+                  "column": "reason"
+                },
+                "requestHash": {
+                  "column": "requestHash"
+                },
+                "userId": {
+                  "column": "userId"
+                }
+              },
+              "namespaceId": "public",
+              "table": "StockOperation"
             }
           },
           "StockReservation": {
@@ -5454,8 +5722,13 @@
             "StockMovement": {
               "checks": [
                 {
-                  "expression": "\"type\" IN ('INITIAL', 'PURCHASE', 'SALE', 'RETURN', 'ADJUSTMENT', 'LOSS', 'RESERVE', 'RELEASE')",
-                  "name": "StockMovement_type_check_190dbd08",
+                  "expression": "\"outReason\" IN ('DAMAGE', 'LOSS', 'THEFT', 'INTERNAL_USE', 'GIFT', 'OTHER')",
+                  "name": "StockMovement_outReason_check_c320525a",
+                  "prefix": "StockMovement_outReason_check"
+                },
+                {
+                  "expression": "\"type\" IN ('INITIAL', 'PURCHASE', 'MANUAL_OUT', 'SALE', 'RETURN', 'ADJUSTMENT', 'LOSS', 'RESERVE', 'RELEASE')",
+                  "name": "StockMovement_type_check_97a5fad3",
                   "prefix": "StockMovement_type_check"
                 },
                 {
@@ -5464,17 +5737,105 @@
                   "prefix": "stock_movement_balance_valid"
                 },
                 {
+                  "expression": "(\"physicalStockBefore\" IS NULL) = (\"reservedStockBefore\" IS NULL)",
+                  "name": "stock_movement_before_pair_bf0c4e0a",
+                  "prefix": "stock_movement_before_pair"
+                },
+                {
+                  "expression": "\"physicalStockBefore\" IS NULL OR (\"physicalStockBefore\" >= 0 AND \"reservedStockBefore\" >= 0 AND \"reservedStockBefore\" <= \"physicalStockBefore\")",
+                  "name": "stock_movement_before_valid_63c094c6",
+                  "prefix": "stock_movement_before_valid"
+                },
+                {
+                  "expression": "(\"unitCost\" IS NULL OR \"unitCost\" >= 0) AND (\"averageCostBefore\" IS NULL OR \"averageCostBefore\" >= 0) AND (\"averageCostAfter\" IS NULL OR \"averageCostAfter\" >= 0)",
+                  "name": "stock_movement_costs_non_negative_b677c635",
+                  "prefix": "stock_movement_costs_non_negative"
+                },
+                {
+                  "expression": "\"type\" NOT IN ('PURCHASE', 'RETURN') OR \"quantity\" > 0",
+                  "name": "stock_movement_entry_positive_63d86bb1",
+                  "prefix": "stock_movement_entry_positive"
+                },
+                {
+                  "expression": "\"type\" NOT IN ('MANUAL_OUT', 'LOSS', 'SALE') OR \"quantity\" < 0",
+                  "name": "stock_movement_exit_negative_90bd2d95",
+                  "prefix": "stock_movement_exit_negative"
+                },
+                {
                   "expression": "\"type\" <> 'INITIAL' OR \"quantity\" > 0",
                   "name": "stock_movement_initial_positive_83ec9680",
                   "prefix": "stock_movement_initial_positive"
                 },
                 {
+                  "expression": "\"type\" NOT IN ('MANUAL_OUT', 'LOSS') OR \"outReason\" IS NOT NULL",
+                  "name": "stock_movement_out_reason_required_4d03ddbf",
+                  "prefix": "stock_movement_out_reason_required"
+                },
+                {
+                  "expression": "\"physicalStockBefore\" IS NULL OR \"type\" IN ('RESERVE', 'RELEASE') OR \"physicalStockAfter\" - \"physicalStockBefore\" = \"quantity\"",
+                  "name": "stock_movement_physical_delta_7cf9bcbd",
+                  "prefix": "stock_movement_physical_delta"
+                },
+                {
+                  "expression": "\"type\" <> 'PURCHASE' OR \"unitCost\" IS NOT NULL",
+                  "name": "stock_movement_purchase_cost_required_39428c94",
+                  "prefix": "stock_movement_purchase_cost_required"
+                },
+                {
                   "expression": "\"quantity\" <> 0",
                   "name": "stock_movement_quantity_non_zero_846f9dc1",
                   "prefix": "stock_movement_quantity_non_zero"
+                },
+                {
+                  "expression": "btrim(\"reason\") <> ''",
+                  "name": "stock_movement_reason_not_blank_87b7fb92",
+                  "prefix": "stock_movement_reason_not_blank"
+                },
+                {
+                  "expression": "\"type\" <> 'RELEASE' OR \"quantity\" < 0",
+                  "name": "stock_movement_release_negative_ff29c2fd",
+                  "prefix": "stock_movement_release_negative"
+                },
+                {
+                  "expression": "\"type\" NOT IN ('RESERVE', 'RELEASE') OR \"physicalStockBefore\" IS NOT NULL",
+                  "name": "stock_movement_reservation_before_required_113c0642",
+                  "prefix": "stock_movement_reservation_before_required"
+                },
+                {
+                  "expression": "\"type\" NOT IN ('RESERVE', 'RELEASE') OR \"physicalStockAfter\" = \"physicalStockBefore\"",
+                  "name": "stock_movement_reservation_physical_unchanged_3dfaebf1",
+                  "prefix": "stock_movement_reservation_physical_unchanged"
+                },
+                {
+                  "expression": "\"type\" NOT IN ('RESERVE', 'RELEASE') OR \"reservedStockAfter\" - \"reservedStockBefore\" = \"quantity\"",
+                  "name": "stock_movement_reservation_reserved_delta_0ecc6508",
+                  "prefix": "stock_movement_reservation_reserved_delta"
+                },
+                {
+                  "expression": "\"type\" <> 'RESERVE' OR \"quantity\" > 0",
+                  "name": "stock_movement_reserve_positive_03e8d22c",
+                  "prefix": "stock_movement_reserve_positive"
                 }
               ],
               "columns": {
+                "averageCostAfter": {
+                  "codecId": "pg/numeric@1",
+                  "dataType": "pg/numeric",
+                  "nullable": true,
+                  "typeParams": {
+                    "precision": 12,
+                    "scale": 2
+                  }
+                },
+                "averageCostBefore": {
+                  "codecId": "pg/numeric@1",
+                  "dataType": "pg/numeric",
+                  "nullable": true,
+                  "typeParams": {
+                    "precision": 12,
+                    "scale": 2
+                  }
+                },
                 "createdAt": {
                   "codecId": "pg/timestamptz-date@1",
                   "dataType": "pg/timestamptz",
@@ -5496,15 +5857,41 @@
                   },
                   "nullable": false
                 },
+                "note": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
+                "operationId": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": true
+                },
                 "orderId": {
                   "codecId": "pg/int4@1",
                   "dataType": "pg/int4",
                   "nullable": true
                 },
+                "outReason": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true,
+                  "valueSet": {
+                    "entityKind": "valueSet",
+                    "entityName": "StockOutReason",
+                    "namespaceId": "public",
+                    "plane": "storage"
+                  }
+                },
                 "physicalStockAfter": {
                   "codecId": "pg/int4@1",
                   "dataType": "pg/int4",
                   "nullable": false
+                },
+                "physicalStockBefore": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": true
                 },
                 "quantity": {
                   "codecId": "pg/int4@1",
@@ -5526,6 +5913,11 @@
                   "dataType": "pg/int4",
                   "nullable": false
                 },
+                "reservedStockBefore": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": true
+                },
                 "type": {
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
@@ -5535,6 +5927,15 @@
                     "entityName": "StockMovementType",
                     "namespaceId": "public",
                     "plane": "storage"
+                  }
+                },
+                "unitCost": {
+                  "codecId": "pg/numeric@1",
+                  "dataType": "pg/numeric",
+                  "nullable": true,
+                  "typeParams": {
+                    "precision": 12,
+                    "scale": 2
                   }
                 },
                 "userId": {
@@ -5549,6 +5950,26 @@
                 }
               },
               "foreignKeys": [
+                {
+                  "index": {
+                    "name": "StockMovement_operationId_idx_b7fd3ea8"
+                  },
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "operationId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "StockMovement"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "StockOperation"
+                  }
+                },
                 {
                   "index": {
                     "name": "StockMovement_variantId_idx_e16bb45d"
@@ -5633,6 +6054,22 @@
               "indexes": [
                 {
                   "columns": [
+                    "createdAt"
+                  ],
+                  "name": "StockMovement_createdAt_idx_9575dbd7",
+                  "prefix": "StockMovement_createdAt_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "operationId"
+                  ],
+                  "name": "StockMovement_operationId_idx_b7fd3ea8",
+                  "prefix": "StockMovement_operationId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
                     "orderId"
                   ],
                   "name": "StockMovement_orderId_idx_d284871b",
@@ -5688,6 +6125,133 @@
                 ]
               },
               "uniques": []
+            },
+            "StockOperation": {
+              "checks": [
+                {
+                  "expression": "\"kind\" IN ('INITIAL', 'PURCHASE', 'MANUAL_OUT', 'SALE', 'RETURN', 'ADJUSTMENT', 'LOSS', 'RESERVE', 'RELEASE')",
+                  "name": "StockOperation_kind_check_1d6586ac",
+                  "prefix": "StockOperation_kind_check"
+                },
+                {
+                  "expression": "\"requestHash\" ~ '^[0-9a-f]{64}$'",
+                  "name": "stock_operation_hash_format_680698f6",
+                  "prefix": "stock_operation_hash_format"
+                },
+                {
+                  "expression": "\"idempotencyKey\" ~ '^[A-Za-z0-9_-]{16,100}$'",
+                  "name": "stock_operation_key_format_27e44be2",
+                  "prefix": "stock_operation_key_format"
+                },
+                {
+                  "expression": "\"kind\" IN ('PURCHASE', 'MANUAL_OUT', 'LOSS', 'ADJUSTMENT')",
+                  "name": "stock_operation_manual_kind_a8a2b884",
+                  "prefix": "stock_operation_manual_kind"
+                }
+              ],
+              "columns": {
+                "createdAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "id": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "default": {
+                    "expression": "autoincrement()",
+                    "kind": "function"
+                  },
+                  "nullable": false
+                },
+                "idempotencyKey": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "kind": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false,
+                  "valueSet": {
+                    "entityKind": "valueSet",
+                    "entityName": "StockMovementType",
+                    "namespaceId": "public",
+                    "plane": "storage"
+                  }
+                },
+                "note": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
+                "reason": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
+                "requestHash": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "userId": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "index": {
+                    "name": "StockOperation_userId_idx_a489d58a"
+                  },
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "userId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "StockOperation"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "User"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "userId"
+                  ],
+                  "name": "StockOperation_userId_idx_a489d58a",
+                  "prefix": "StockOperation_userId_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": [
+                {
+                  "columns": [
+                    "idempotencyKey"
+                  ]
+                }
+              ]
             },
             "StockReservation": {
               "checks": [
@@ -6094,12 +6658,24 @@
               "values": [
                 "INITIAL",
                 "PURCHASE",
+                "MANUAL_OUT",
                 "SALE",
                 "RETURN",
                 "ADJUSTMENT",
                 "LOSS",
                 "RESERVE",
                 "RELEASE"
+              ]
+            },
+            "StockOutReason": {
+              "kind": "valueSet",
+              "values": [
+                "DAMAGE",
+                "LOSS",
+                "THEFT",
+                "INTERNAL_USE",
+                "GIFT",
+                "OTHER"
               ]
             },
             "UserRole": {
@@ -6116,7 +6692,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "7efdcaa849b0c1054a9063956663af5c0440cc7b791ab7850dae9981346b48c8"
+    "storageHash": "7cc899d84457707741ad4121c433e841713ad4edf22a62bbd7af162a00a6e7cc"
   },
   "execution": {
     "executionHash": "bda271938f7a0fd7da7be5ab32fa85a0589497886d68ee1f0e6be0b043a4f174",

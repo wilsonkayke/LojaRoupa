@@ -105,10 +105,22 @@ enum ReservationStatus {
 
 // INITIAL: entrada de estoque inicial no cadastro (uma por variação).
 // PURCHASE: reposição. ADJUSTMENT: ajuste de inventário.
+// Justificativa de saídas manuais (MANUAL_OUT) e perdas (LOSS).
+enum StockOutReason {
+  @@type("pg/text@1")
+  DAMAGE       = "DAMAGE"
+  LOSS         = "LOSS"
+  THEFT        = "THEFT"
+  INTERNAL_USE = "INTERNAL_USE"
+  GIFT         = "GIFT"
+  OTHER        = "OTHER"
+}
+
 enum StockMovementType {
   @@type("pg/text@1")
   INITIAL     = "INITIAL"
   PURCHASE    = "PURCHASE"
+  MANUAL_OUT  = "MANUAL_OUT"
   SALE        = "SALE"
   RETURN      = "RETURN"
   ADJUSTMENT  = "ADJUSTMENT"
@@ -486,13 +498,48 @@ model StockReservation {
 }
 
 // Histórico imutável. quantity é o delta (positivo entra, negativo sai).
+// Operação manual de estoque (entrada, saída, perda, ajuste): agrupa as
+// movimentações de uma mesma requisição e garante idempotência pela chave.
+// Somente inserção (sem UPDATE/DELETE para a aplicação), como StockMovement.
+model StockOperation {
+  id             Int               @id @default(autoincrement())
+  kind           StockMovementType
+  idempotencyKey String            @unique
+  // SHA-256 (hex) do pedido normalizado: mesma chave com dados diferentes = conflito.
+  requestHash    String
+  reason         String?
+  note           String?
+  userId         Int
+  user           User              @relation(fields: [userId], references: [id], onDelete: Restrict)
+  createdAt      DateTime          @default(now())
+
+  @@index([userId])
+  @@check(expression: sql`"kind" IN ('PURCHASE', 'MANUAL_OUT', 'LOSS', 'ADJUSTMENT')`, name: "stock_operation_manual_kind")
+  @@check(expression: sql`"idempotencyKey" ~ '^[A-Za-z0-9_-]{16,100}$'`, name: "stock_operation_key_format")
+  @@check(expression: sql`"requestHash" ~ '^[0-9a-f]{64}$'`, name: "stock_operation_hash_format")
+}
+
+// Histórico imutável (a aplicação só tem INSERT). Saldos "Before" e custos
+// são opcionais apenas para linhas anteriores a 20261222: novas linhas
+// sempre os registram. Custos antigos nunca são inventados.
 model StockMovement {
-  id                 Int               @id @default(autoincrement())
-  type               StockMovementType
-  quantity           Int
-  physicalStockAfter Int
-  reservedStockAfter Int
-  reason             String
+  id                  Int               @id @default(autoincrement())
+  type                StockMovementType
+  // Variação do saldo físico (RESERVE/RELEASE: do reservado). Saídas negativas.
+  quantity            Int
+  physicalStockBefore Int?
+  physicalStockAfter  Int
+  reservedStockBefore Int?
+  reservedStockAfter  Int
+  // Custo unitário de aquisição (PURCHASE) ou custo de referência da entrada.
+  unitCost            Money?
+  averageCostBefore   Money?
+  averageCostAfter    Money?
+  outReason           StockOutReason?
+  reason              String
+  note                String?
+  operationId         Int?
+  operation           StockOperation?   @relation(fields: [operationId], references: [id], onDelete: Restrict)
   variantId          Int
   variant            ProductVariant    @relation(fields: [variantId], references: [id], onDelete: Restrict)
   userId             Int?
@@ -504,13 +551,30 @@ model StockMovement {
   createdAt          DateTime          @default(now())
 
   @@index([variantId, createdAt])
+  @@index([createdAt])
+  @@index([operationId])
   @@index([orderId])
   @@index([userId])
   // No máximo uma entrada de estoque inicial por variação.
   @@index([variantId], where: sql`("type" = 'INITIAL')`, unique: true, name: "stock_movement_single_initial")
   @@check(expression: sql`"quantity" <> 0`, name: "stock_movement_quantity_non_zero")
   @@check(expression: sql`"type" <> 'INITIAL' OR "quantity" > 0`, name: "stock_movement_initial_positive")
+  @@check(expression: sql`"type" NOT IN ('PURCHASE', 'RETURN') OR "quantity" > 0`, name: "stock_movement_entry_positive")
+  @@check(expression: sql`"type" NOT IN ('MANUAL_OUT', 'LOSS', 'SALE') OR "quantity" < 0`, name: "stock_movement_exit_negative")
+  @@check(expression: sql`"type" NOT IN ('MANUAL_OUT', 'LOSS') OR "outReason" IS NOT NULL`, name: "stock_movement_out_reason_required")
+  @@check(expression: sql`"type" <> 'PURCHASE' OR "unitCost" IS NOT NULL`, name: "stock_movement_purchase_cost_required")
+  @@check(expression: sql`btrim("reason") <> ''`, name: "stock_movement_reason_not_blank")
+  @@check(expression: sql`("physicalStockBefore" IS NULL) = ("reservedStockBefore" IS NULL)`, name: "stock_movement_before_pair")
+  @@check(expression: sql`"physicalStockBefore" IS NULL OR ("physicalStockBefore" >= 0 AND "reservedStockBefore" >= 0 AND "reservedStockBefore" <= "physicalStockBefore")`, name: "stock_movement_before_valid")
+  @@check(expression: sql`"physicalStockBefore" IS NULL OR "type" IN ('RESERVE', 'RELEASE') OR "physicalStockAfter" - "physicalStockBefore" = "quantity"`, name: "stock_movement_physical_delta")
+  @@check(expression: sql`("unitCost" IS NULL OR "unitCost" >= 0) AND ("averageCostBefore" IS NULL OR "averageCostBefore" >= 0) AND ("averageCostAfter" IS NULL OR "averageCostAfter" >= 0)`, name: "stock_movement_costs_non_negative")
   @@check(expression: sql`"physicalStockAfter" >= 0 AND "reservedStockAfter" >= 0 AND "reservedStockAfter" <= "physicalStockAfter"`, name: "stock_movement_balance_valid")
+  // RESERVE/RELEASE só movem o reservado: físico inalterado, reservado = anterior + quantidade, saldos anteriores obrigatórios.
+  @@check(expression: sql`"type" <> 'RESERVE' OR "quantity" > 0`, name: "stock_movement_reserve_positive")
+  @@check(expression: sql`"type" <> 'RELEASE' OR "quantity" < 0`, name: "stock_movement_release_negative")
+  @@check(expression: sql`"type" NOT IN ('RESERVE', 'RELEASE') OR "physicalStockBefore" IS NOT NULL`, name: "stock_movement_reservation_before_required")
+  @@check(expression: sql`"type" NOT IN ('RESERVE', 'RELEASE') OR "physicalStockAfter" = "physicalStockBefore"`, name: "stock_movement_reservation_physical_unchanged")
+  @@check(expression: sql`"type" NOT IN ('RESERVE', 'RELEASE') OR "reservedStockAfter" - "reservedStockBefore" = "quantity"`, name: "stock_movement_reservation_reserved_delta")
 }
 
 // -----------------------------------------------------------------------------

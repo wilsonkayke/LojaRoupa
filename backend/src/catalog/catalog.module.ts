@@ -5,17 +5,22 @@ import { ProductsController } from './products/products.controller.js';
 import { ProductsRepository } from './products/products.repository.js';
 import { ProductsService } from './products/products.service.js';
 import { CatalogDb, PrismaCatalogDb } from './shared/catalog-db.js';
+import { StockOperationsService } from './stock/stock-operations.service.js';
+import { StockController } from './stock/stock.controller.js';
+import { StockRepository } from './stock/stock.repository.js';
 import { StockService } from './stock/stock.service.js';
 
-/** Categories and products. Authentication and role guards are global (AuthModule). */
+/** Categories, products and stock. Authentication and role guards are global (AuthModule). */
 @Module({
-  controllers: [CategoriesController, ProductsController],
+  controllers: [CategoriesController, ProductsController, StockController],
   providers: [
     { provide: CatalogDb, useFactory: () => new PrismaCatalogDb() },
     CategoriesService,
     ProductsRepository,
     ProductsService,
     StockService,
+    StockRepository,
+    StockOperationsService,
   ],
   exports: [StockService],
 })

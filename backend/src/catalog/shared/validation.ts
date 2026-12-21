@@ -47,6 +47,19 @@ const LABELS: Record<string, string> = {
   order: 'Direção da ordenação',
   page: 'Página',
   pageSize: 'Itens por página',
+  idempotencyKey: 'Chave da operação',
+  items: 'Itens',
+  variantId: 'Variação',
+  unitCost: 'Custo unitário',
+  countedQuantity: 'Quantidade contada',
+  stockVersion: 'Versão do saldo',
+  outReason: 'Tipo de saída',
+  reason: 'Motivo',
+  note: 'Observação',
+  productId: 'Produto',
+  userId: 'Responsável',
+  from: 'Data inicial',
+  to: 'Data final',
 };
 
 export const fieldLabel = (property: string) => LABELS[property] ?? property;
@@ -76,3 +89,4 @@ export const IsIn = (values: readonly unknown[], opts?: ValidationOptions) =>
   cv.IsIn(values as unknown[], withMessage((l) => `${l}: valor inválido. Opções: ${values.join(', ')}.`, opts));
 export const Matches = (pattern: RegExp, opts?: ValidationOptions) =>
   cv.Matches(pattern, withMessage((l) => `${l}: formato inválido.`, opts));
+export const IsISO8601 = (opts?: ValidationOptions) => cv.IsISO8601({}, withMessage((l) => `${l}: informe uma data válida.`, opts));

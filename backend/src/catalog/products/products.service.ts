@@ -257,10 +257,18 @@ export class ProductsService {
         message: 'O SKU não pode ser alterado: a variação já possui movimentações de estoque ou vendas.',
       });
     }
+    const costChange = c.costPrice === undefined ? undefined : normalizeMoney(c.costPrice);
+    if (costChange !== undefined && costChange !== variant.costPrice && variant.hasHistory) {
+      // After any movement the cost is the moving average kept by the stock module.
+      throw new ConflictException({
+        code: 'COST_LOCKED',
+        message: 'O custo desta variação é o custo médio calculado pelo estoque (ela já possui movimentações) e não pode ser alterado no cadastro.',
+      });
+    }
     await this.repo.updateVariant(tx, c.id, {
       sku: skuChange,
       barcode,
-      costPrice: c.costPrice === undefined ? undefined : normalizeMoney(c.costPrice),
+      costPrice: costChange,
       minimumStock: c.minimumStock,
     });
     if (c.active !== undefined) await this.repo.setVariantActive(tx, productId, c.id, c.active);

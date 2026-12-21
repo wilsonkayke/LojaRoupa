@@ -341,33 +341,43 @@ describe('Catálogo (integração, rollback)', () => {
   it('P09 - edição atômica: produto, variações existentes e novas combinações; falha desfaz tudo', async () => {
     await scenario(async (t, tx) => {
       await createProduct(t, simpleProduct({ variants: [variant('Azul', 'M', { barcode: '5550001' })] }));
-      const p = await createProduct(t, simpleProduct({ variants: [variant('Preta', 'M', { initialStock: 2 })] }));
+      const p = await createProduct(t, simpleProduct({ variants: [variant('Preta', 'M', { initialStock: 2 }), variant('Cinza', 'M')] }));
       const { type: _t, variants: _v, ...base } = simpleProduct({ name: p.name });
       const vid = p.variants[0].id;
+      const cinza = p.variants[1].id; // no movements: its cost can still be edited
 
       const failed = await t.as('MANAGER').patch(`/products/${p.id}`, {
         ...base,
         salePrice: '150.00',
-        variantChanges: [{ id: vid, costPrice: '55.00', active: false }],
+        variantChanges: [{ id: cinza, costPrice: '55.00' }, { id: vid, active: false }],
         newVariants: [variant('Branca', 'G', { barcode: '5550001' })],
       });
       expect(failed.status).toBe(409);
       expect(failed.body.code).toBe('BARCODE_TAKEN');
       const unchanged = await t.as('MANAGER').get(`/products/${p.id}`);
       expect(unchanged.body).toMatchObject({ salePrice: '129.90' });
-      expect(unchanged.body.variants).toEqual([expect.objectContaining({ id: vid, costPrice: '40.00', active: true })]);
+      expect(unchanged.body.variants).toEqual([
+        expect.objectContaining({ id: vid, costPrice: '40.00', active: true }),
+        expect.objectContaining({ id: cinza, costPrice: '40.00' }),
+      ]);
+
+      // After a movement the cost is the stock module's moving average: the catalog cannot change it.
+      const locked = await t.as('MANAGER').patch(`/products/${p.id}`, { ...base, variantChanges: [{ id: vid, costPrice: '55.00' }] });
+      expect(locked.status).toBe(409);
+      expect(locked.body.code).toBe('COST_LOCKED');
 
       const ok = await t.as('MANAGER').patch(`/products/${p.id}`, {
         ...base,
         salePrice: '150.00',
-        variantChanges: [{ id: vid, costPrice: '55.00', minimumStock: 1 }],
+        variantChanges: [{ id: cinza, costPrice: '55.00' }, { id: vid, costPrice: '40.00', minimumStock: 1 }],
         newVariants: [variant('Branca', 'G')],
         images: [{ url: 'https://cdn.example.com/branca.webp', color: 'Branca' }],
       });
       expect(ok.status, JSON.stringify(ok.body)).toBe(200);
       expect(ok.body.salePrice).toBe('150.00');
       expect(ok.body.variants.map((v: { color: string; costPrice: string; availableStock: number }) => [v.color, v.costPrice, v.availableStock])).toEqual([
-        ['Preta', '55.00', 2],
+        ['Preta', '40.00', 2],
+        ['Cinza', '55.00', 0],
         ['Branca', '40.00', 0],
       ]);
       expect(ok.body.images[0].color).toBe('Branca');

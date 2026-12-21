@@ -8,10 +8,13 @@
  * - Only synthetic data tagged with TAG is created; nothing is deleted,
  *   truncated or dropped.
  */
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   createPdvOrder,
   createProduct,
+  createUser,
   createVariant,
   db,
   EXPECTED,
@@ -24,12 +27,22 @@ import {
   TAG,
   tableCounts,
   uid,
+  verifiedTables,
   withRollback,
 } from './helpers';
+import { LATEST_MIGRATION, migrationState, tablesCreatedBy, type MigrationState } from './migration-state';
+import { assertReservationRules } from './reservation-cases';
 
 const { checkViolation, uniqueViolation, foreignKeyViolation, insufficientPrivilege } = SQLSTATE;
 
-let countsBefore: Record<string, number>;
+let countsBefore: Record<string, number | null>;
+const STOCK_MANAGEMENT = '20261221T0335_stock_management';
+const RESERVATION_INTEGRITY = '20261221T0411_stock_reservation_integrity';
+/** Migration state of the connected database, from the migrations' schema postchecks. */
+let state: MigrationState;
+/** StockOperation + new StockMovement columns (stock_management) present. */
+let stockSchema = false;
+const requires = (m: string) => `requer a migration ${m} aplicada`;
 
 beforeAll(async () => {
   // Safety guard: refuse to run anywhere but the local app database.
@@ -48,6 +61,9 @@ beforeAll(async () => {
   expect(who!.database).toBe(EXPECTED.database);
   expect(who!.superuser).toBe(false);
 
+  state = await migrationState(db);
+  stockSchema = state.isApplied(STOCK_MANAGEMENT);
+  if (!state.allApplied) console.info(`[itest] migrations pendentes: ${state.pending.join(', ')} (aplicada até: ${state.head ?? 'nenhuma'}); testes dependentes são ignorados`);
   countsBefore = await tableCounts();
 });
 
@@ -56,7 +72,12 @@ afterAll(async () => {
     // Rollback evidence: no tagged rows survive, and no table changed size.
     expect(await leftoverRows()).toBe(0);
     expect(await tableCounts()).toEqual(countsBefore);
-    console.info(`[itest] rollback evidence OK — tag ${TAG}: 0 leftover rows; row counts unchanged in ${EXPECTED_TABLES.length} tables`);
+    const verified = verifiedTables(countsBefore);
+    const absent = EXPECTED_TABLES.filter((t) => !verified.includes(t));
+    console.info(
+      `[itest] rollback evidence OK — tag ${TAG}: 0 leftover rows; row counts unchanged in ${verified.length} existing tables` +
+        (absent.length ? ` (not verified, absent until migrated: ${absent.join(', ')})` : ' (all expected tables)'),
+    );
   } finally {
     await db.close();
   }
@@ -75,8 +96,8 @@ describe('PostgreSQL integrity (loja_roupa)', () => {
     expect(result.isArray).toBe(true);
   });
 
-  it('T02 - existem exatamente as 16 tabelas esperadas no schema public', async () => {
-    const rows = await withRollback(async (tx) =>
+  const publicTables = () =>
+    withRollback(async (tx) =>
       tx
         .query(
           tx.raw.sql`SELECT table_name::text AS name FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE' ORDER BY 1`
@@ -85,7 +106,26 @@ describe('PostgreSQL integrity (loja_roupa)', () => {
         )
         .toArray(),
     );
+
+  it('T02 - existem exatamente as 17 tabelas esperadas no schema public', async (ctx) => {
+    if (!state.allApplied) return ctx.skip(requires(LATEST_MIGRATION));
+    const rows = await publicTables();
+    expect(EXPECTED_TABLES).toHaveLength(17);
     expect(rows.map((r) => r.name).sort()).toEqual([...EXPECTED_TABLES].sort());
+  });
+
+  it('T02a - lista esperada é exatamente a lista de tabelas do contrato', () => {
+    const contract = JSON.parse(readFileSync(resolve(process.cwd(), 'src/prisma/contract.json'), 'utf8')) as {
+      storage: { namespaces: { public: { entries: { table: Record<string, unknown> } } } };
+    };
+    expect(Object.keys(contract.storage.namespaces.public.entries.table).sort()).toEqual([...EXPECTED_TABLES].sort());
+  });
+
+  it('T02b - com migrations pendentes, faltam exatamente as tabelas que elas criam', async (ctx) => {
+    if (state.allApplied) return ctx.skip('nenhuma migration pendente: coberto por T02');
+    const missing = new Set(state.pending.flatMap(tablesCreatedBy));
+    const rows = await publicTables();
+    expect(rows.map((r) => r.name).sort()).toEqual(EXPECTED_TABLES.filter((t) => !missing.has(t)).sort());
   });
 
   it('T03 - impede SKU duplicado', async () => {
@@ -328,13 +368,20 @@ describe('PostgreSQL integrity (loja_roupa)', () => {
     });
   });
 
-  it('T18 - impede atualização do histórico StockMovement', async () => {
+  it('T18 - impede atualização e exclusão do histórico StockMovement', async () => {
     await withRollback(async (tx) => {
       const v = await createVariant(tx, await createProduct(tx), { physical: 10 });
-      const movement = await insertId(
-        tx,
-        tx.raw.sql`INSERT INTO "StockMovement"("variantId", type, quantity, reason, "physicalStockAfter", "reservedStockAfter") VALUES (${v}, ${'PURCHASE'}, ${10}, ${uid('reason')}, ${10}, ${0}) RETURNING id`,
-      );
+      // With the new schema a PURCHASE must carry the acquisition cost and consistent before/after balances.
+      const movement = stockSchema
+        ? await insertId(
+            tx,
+            tx.raw.sql`INSERT INTO "StockMovement"("variantId", type, quantity, reason, "physicalStockBefore", "reservedStockBefore", "physicalStockAfter", "reservedStockAfter", "unitCost", "averageCostBefore", "averageCostAfter")
+              VALUES (${v}, ${'PURCHASE'}, ${10}, ${uid('reason')}, ${0}, ${0}, ${10}, ${0}, ${'40.00'}, ${'40.00'}, ${'40.00'}) RETURNING id`,
+          )
+        : await insertId(
+            tx,
+            tx.raw.sql`INSERT INTO "StockMovement"("variantId", type, quantity, reason, "physicalStockAfter", "reservedStockAfter") VALUES (${v}, ${'PURCHASE'}, ${10}, ${uid('reason')}, ${10}, ${0}) RETURNING id`,
+          );
       const [priv] = await tx.query(
         tx.raw.sql`SELECT has_table_privilege('"public"."StockMovement"', 'UPDATE') AS can_update, has_table_privilege('"public"."StockMovement"', 'DELETE') AS can_delete, has_table_privilege('"public"."StockMovement"', 'INSERT') AS can_insert`
           .returnsRow({ can_update: 'pg/bool@1', can_delete: 'pg/bool@1', can_insert: 'pg/bool@1' })
@@ -345,6 +392,21 @@ describe('PostgreSQL integrity (loja_roupa)', () => {
       await expectDbError(tx, () => exec(tx, tx.raw.sql`UPDATE "StockMovement" SET quantity = 99 WHERE id = ${movement}`), {
         sqlState: insufficientPrivilege,
       });
+      await expectDbError(tx, () => exec(tx, tx.raw.sql`DELETE FROM "StockMovement" WHERE id = ${movement}`), {
+        sqlState: insufficientPrivilege,
+      });
+      if (stockSchema) {
+        // The fixture above is not accidentally valid: a PURCHASE without cost is refused.
+        await expectDbError(
+          tx,
+          () =>
+            exec(
+              tx,
+              tx.raw.sql`INSERT INTO "StockMovement"("variantId", type, quantity, reason, "physicalStockBefore", "reservedStockBefore", "physicalStockAfter", "reservedStockAfter") VALUES (${v}, ${'PURCHASE'}, ${5}, ${uid('reason')}, ${10}, ${0}, ${15}, ${0})`,
+            ),
+          { sqlState: checkViolation, constraint: 'stock_movement_purchase_cost_required' },
+        );
+      }
     });
   });
 
@@ -381,5 +443,60 @@ describe('PostgreSQL integrity (loja_roupa)', () => {
     expect(r.updated.createdAt.getTime()).toBe(r.created.createdAt.getTime());
     expect(r.updated.updatedAt.getTime()).toBeGreaterThan(r.created.updatedAt.getTime());
     expect(r.rawKeptUpdatedAt).toBe(true);
+  });
+
+  it('T21 - StockOperation: SELECT e INSERT permitidos; UPDATE e DELETE proibidos', async (ctx) => {
+    if (!stockSchema) return ctx.skip(requires(STOCK_MANAGEMENT));
+    await withRollback(async (tx) => {
+      const [priv] = await tx.query(
+        tx.raw.sql`SELECT has_table_privilege('"public"."StockOperation"', 'SELECT') AS can_select, has_table_privilege('"public"."StockOperation"', 'INSERT') AS can_insert, has_table_privilege('"public"."StockOperation"', 'UPDATE') AS can_update, has_table_privilege('"public"."StockOperation"', 'DELETE') AS can_delete, has_sequence_privilege('"public"."StockOperation_id_seq"', 'USAGE') AS seq_usage`
+          .returnsRow({ can_select: 'pg/bool@1', can_insert: 'pg/bool@1', can_update: 'pg/bool@1', can_delete: 'pg/bool@1', seq_usage: 'pg/bool@1' })
+          .build(),
+      );
+      expect(priv).toEqual({ can_select: true, can_insert: true, can_update: false, can_delete: false, seq_usage: true });
+
+      const user = await createUser(tx);
+      const key = uid('opkey');
+      const op = await insertId(
+        tx,
+        tx.raw.sql`INSERT INTO "StockOperation"(kind, "idempotencyKey", "requestHash", reason, "userId") VALUES (${'PURCHASE'}, ${key}, ${'a'.repeat(64)}, ${uid('reason')}, ${user}) RETURNING id`,
+      );
+      const [read] = await tx.query(
+        tx.raw.sql`SELECT "idempotencyKey" AS k FROM "StockOperation" WHERE id = ${op}`.returnsRow({ k: 'pg/text@1' }).build(),
+      );
+      expect(read!.k).toBe(key);
+
+      await expectDbError(tx, () => exec(tx, tx.raw.sql`UPDATE "StockOperation" SET reason = ${uid('reason')} WHERE id = ${op}`), {
+        sqlState: insufficientPrivilege,
+      });
+      await expectDbError(tx, () => exec(tx, tx.raw.sql`DELETE FROM "StockOperation" WHERE id = ${op}`), { sqlState: insufficientPrivilege });
+      await expectDbError(
+        tx,
+        () =>
+          exec(
+            tx,
+            tx.raw.sql`INSERT INTO "StockOperation"(kind, "idempotencyKey", "requestHash", reason, "userId") VALUES (${'PURCHASE'}, ${key}, ${'b'.repeat(64)}, ${uid('reason')}, ${user})`,
+          ),
+        { sqlState: uniqueViolation, constraint: 'StockOperation_idempotencyKey_key' },
+      );
+    });
+  });
+
+  it('T22 - RESERVE e RELEASE: físico inalterado, sinal, diferença do reservado e saldos anteriores', async (ctx) => {
+    if (!state.isApplied(RESERVATION_INTEGRITY)) return ctx.skip(requires(RESERVATION_INTEGRITY));
+    await withRollback(async (tx) => {
+      await assertReservationRules(tx);
+      // The RESERVE/RELEASE exemption from stock_movement_physical_delta stays specific to them.
+      const v = await createVariant(tx, await createProduct(tx), { physical: 10 });
+      await expectDbError(
+        tx,
+        () =>
+          exec(
+            tx,
+            tx.raw.sql`INSERT INTO "StockMovement"("variantId", type, quantity, reason, "physicalStockBefore", "reservedStockBefore", "physicalStockAfter", "reservedStockAfter") VALUES (${v}, ${'ADJUSTMENT'}, ${3}, ${uid('reason')}, ${10}, ${0}, ${10}, ${0})`,
+          ),
+        { sqlState: checkViolation, constraint: 'stock_movement_physical_delta' },
+      );
+    });
   });
 });

@@ -23,7 +23,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'7efdcaa849b0c1054a9063956663af5c0440cc7b791ab7850dae9981346b48c8'>;
+  StorageHashBase<'7cc899d84457707741ad4121c433e841713ad4edf22a62bbd7af162a00a6e7cc'>;
 export type ExecutionHash =
   ExecutionHashBase<'bda271938f7a0fd7da7be5ab32fa85a0589497886d68ee1f0e6be0b043a4f174'>;
 export type ProfileHash =
@@ -337,10 +337,15 @@ type FieldTypeOverrides = {
         readonly type: { readonly output: 'SIMPLE' | 'KIT'; readonly input: 'SIMPLE' | 'KIT' };
       };
       readonly StockMovement: {
+        readonly outReason: {
+          readonly output: 'DAMAGE' | 'LOSS' | 'THEFT' | 'INTERNAL_USE' | 'GIFT' | 'OTHER';
+          readonly input: 'DAMAGE' | 'LOSS' | 'THEFT' | 'INTERNAL_USE' | 'GIFT' | 'OTHER';
+        };
         readonly type: {
           readonly output:
             | 'INITIAL'
             | 'PURCHASE'
+            | 'MANUAL_OUT'
             | 'SALE'
             | 'RETURN'
             | 'ADJUSTMENT'
@@ -350,6 +355,31 @@ type FieldTypeOverrides = {
           readonly input:
             | 'INITIAL'
             | 'PURCHASE'
+            | 'MANUAL_OUT'
+            | 'SALE'
+            | 'RETURN'
+            | 'ADJUSTMENT'
+            | 'LOSS'
+            | 'RESERVE'
+            | 'RELEASE';
+        };
+      };
+      readonly StockOperation: {
+        readonly kind: {
+          readonly output:
+            | 'INITIAL'
+            | 'PURCHASE'
+            | 'MANUAL_OUT'
+            | 'SALE'
+            | 'RETURN'
+            | 'ADJUSTMENT'
+            | 'LOSS'
+            | 'RESERVE'
+            | 'RELEASE';
+          readonly input:
+            | 'INITIAL'
+            | 'PURCHASE'
+            | 'MANUAL_OUT'
             | 'SALE'
             | 'RETURN'
             | 'ADJUSTMENT'
@@ -450,10 +480,15 @@ type ColumnTypeOverrides = {
       readonly type: { readonly output: 'SIMPLE' | 'KIT'; readonly input: 'SIMPLE' | 'KIT' };
     };
     readonly StockMovement: {
+      readonly outReason: {
+        readonly output: 'DAMAGE' | 'LOSS' | 'THEFT' | 'INTERNAL_USE' | 'GIFT' | 'OTHER';
+        readonly input: 'DAMAGE' | 'LOSS' | 'THEFT' | 'INTERNAL_USE' | 'GIFT' | 'OTHER';
+      };
       readonly type: {
         readonly output:
           | 'INITIAL'
           | 'PURCHASE'
+          | 'MANUAL_OUT'
           | 'SALE'
           | 'RETURN'
           | 'ADJUSTMENT'
@@ -463,6 +498,31 @@ type ColumnTypeOverrides = {
         readonly input:
           | 'INITIAL'
           | 'PURCHASE'
+          | 'MANUAL_OUT'
+          | 'SALE'
+          | 'RETURN'
+          | 'ADJUSTMENT'
+          | 'LOSS'
+          | 'RESERVE'
+          | 'RELEASE';
+      };
+    };
+    readonly StockOperation: {
+      readonly kind: {
+        readonly output:
+          | 'INITIAL'
+          | 'PURCHASE'
+          | 'MANUAL_OUT'
+          | 'SALE'
+          | 'RETURN'
+          | 'ADJUSTMENT'
+          | 'LOSS'
+          | 'RESERVE'
+          | 'RELEASE';
+        readonly input:
+          | 'INITIAL'
+          | 'PURCHASE'
+          | 'MANUAL_OUT'
           | 'SALE'
           | 'RETURN'
           | 'ADJUSTMENT'
@@ -726,22 +786,43 @@ export namespace Models {
     readonly [RelationKeys]?: 'movements' | 'product' | 'reservations';
   };
   export type public_StockMovement = {
+    averageCostAfter: FieldOutputTypes['public']['StockMovement']['averageCostAfter'];
+    averageCostBefore: FieldOutputTypes['public']['StockMovement']['averageCostBefore'];
     createdAt: FieldOutputTypes['public']['StockMovement']['createdAt'];
     id: FieldOutputTypes['public']['StockMovement']['id'];
+    note: FieldOutputTypes['public']['StockMovement']['note'];
+    operationId: FieldOutputTypes['public']['StockMovement']['operationId'];
     orderId: FieldOutputTypes['public']['StockMovement']['orderId'];
+    outReason: FieldOutputTypes['public']['StockMovement']['outReason'];
     physicalStockAfter: FieldOutputTypes['public']['StockMovement']['physicalStockAfter'];
+    physicalStockBefore: FieldOutputTypes['public']['StockMovement']['physicalStockBefore'];
     quantity: FieldOutputTypes['public']['StockMovement']['quantity'];
     reason: FieldOutputTypes['public']['StockMovement']['reason'];
     reservationId: FieldOutputTypes['public']['StockMovement']['reservationId'];
     reservedStockAfter: FieldOutputTypes['public']['StockMovement']['reservedStockAfter'];
+    reservedStockBefore: FieldOutputTypes['public']['StockMovement']['reservedStockBefore'];
     type: FieldOutputTypes['public']['StockMovement']['type'];
+    unitCost: FieldOutputTypes['public']['StockMovement']['unitCost'];
     userId: FieldOutputTypes['public']['StockMovement']['userId'];
     variantId: FieldOutputTypes['public']['StockMovement']['variantId'];
+    operation: public_StockOperation | null;
     order: public_Order | null;
     reservation: public_StockReservation | null;
     user: public_User | null;
     variant: public_ProductVariant;
-    readonly [RelationKeys]?: 'order' | 'reservation' | 'user' | 'variant';
+    readonly [RelationKeys]?: 'operation' | 'order' | 'reservation' | 'user' | 'variant';
+  };
+  export type public_StockOperation = {
+    createdAt: FieldOutputTypes['public']['StockOperation']['createdAt'];
+    id: FieldOutputTypes['public']['StockOperation']['id'];
+    idempotencyKey: FieldOutputTypes['public']['StockOperation']['idempotencyKey'];
+    kind: FieldOutputTypes['public']['StockOperation']['kind'];
+    note: FieldOutputTypes['public']['StockOperation']['note'];
+    reason: FieldOutputTypes['public']['StockOperation']['reason'];
+    requestHash: FieldOutputTypes['public']['StockOperation']['requestHash'];
+    userId: FieldOutputTypes['public']['StockOperation']['userId'];
+    user: public_User;
+    readonly [RelationKeys]?: 'user';
   };
   export type public_StockReservation = {
     createdAt: FieldOutputTypes['public']['StockReservation']['createdAt'];
@@ -785,6 +866,7 @@ export declare const models: {
     ProductImage: Models.public_ProductImage;
     ProductVariant: Models.public_ProductVariant;
     StockMovement: Models.public_StockMovement;
+    StockOperation: Models.public_StockOperation;
     StockReservation: Models.public_StockReservation;
     User: Models.public_User;
   };
@@ -2429,6 +2511,20 @@ type ContractBase = Omit<
             };
             readonly StockMovement: {
               columns: {
+                readonly averageCostAfter: {
+                  readonly dataType: 'pg/numeric';
+                  readonly codecId: 'pg/numeric@1';
+                  readonly nullable: true;
+                  readonly typeParams: { readonly precision: 12; readonly scale: 2 };
+                  readonly many: false;
+                };
+                readonly averageCostBefore: {
+                  readonly dataType: 'pg/numeric';
+                  readonly codecId: 'pg/numeric@1';
+                  readonly nullable: true;
+                  readonly typeParams: { readonly precision: 12; readonly scale: 2 };
+                  readonly many: false;
+                };
                 readonly createdAt: {
                   readonly dataType: 'pg/timestamptz';
                   readonly codecId: 'pg/timestamptz-date@1';
@@ -2447,9 +2543,27 @@ type ContractBase = Omit<
                   };
                   readonly many: false;
                 };
+                readonly note: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly operationId: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
                 readonly orderId: {
                   readonly dataType: 'pg/int4';
                   readonly codecId: 'pg/int4@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly outReason: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
                   readonly nullable: true;
                   readonly many: false;
                 };
@@ -2457,6 +2571,12 @@ type ContractBase = Omit<
                   readonly dataType: 'pg/int4';
                   readonly codecId: 'pg/int4@1';
                   readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly physicalStockBefore: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: true;
                   readonly many: false;
                 };
                 readonly quantity: {
@@ -2483,10 +2603,23 @@ type ContractBase = Omit<
                   readonly nullable: false;
                   readonly many: false;
                 };
+                readonly reservedStockBefore: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
                 readonly type: {
                   readonly dataType: 'pg/text';
                   readonly codecId: 'pg/text@1';
                   readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly unitCost: {
+                  readonly dataType: 'pg/numeric';
+                  readonly codecId: 'pg/numeric@1';
+                  readonly nullable: true;
+                  readonly typeParams: { readonly precision: 12; readonly scale: 2 };
                   readonly many: false;
                 };
                 readonly userId: {
@@ -2505,6 +2638,18 @@ type ContractBase = Omit<
               primaryKey: { readonly columns: readonly ['id'] };
               uniques: readonly [];
               indexes: readonly [
+                {
+                  readonly name: 'StockMovement_createdAt_idx_9575dbd7';
+                  readonly prefix: 'StockMovement_createdAt_idx';
+                  readonly columns: readonly ['createdAt'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'StockMovement_operationId_idx_b7fd3ea8';
+                  readonly prefix: 'StockMovement_operationId_idx';
+                  readonly columns: readonly ['operationId'];
+                  readonly unique: false;
+                },
                 {
                   readonly name: 'StockMovement_orderId_idx_d284871b';
                   readonly prefix: 'StockMovement_orderId_idx';
@@ -2544,6 +2689,18 @@ type ContractBase = Omit<
                 },
               ];
               foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'StockMovement';
+                    readonly columns: readonly ['operationId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'StockOperation';
+                    readonly columns: readonly ['id'];
+                  };
+                },
                 {
                   readonly source: {
                     readonly namespaceId: 'public' & NamespaceId;
@@ -2589,6 +2746,88 @@ type ContractBase = Omit<
                   readonly target: {
                     readonly namespaceId: 'public' & NamespaceId;
                     readonly tableName: 'StockReservation';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
+            readonly StockOperation: {
+              columns: {
+                readonly createdAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'function';
+                    readonly expression: 'autoincrement()';
+                  };
+                  readonly many: false;
+                };
+                readonly idempotencyKey: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly kind: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly note: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly reason: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly requestHash: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly userId: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [{ readonly columns: readonly ['idempotencyKey'] }];
+              indexes: readonly [
+                {
+                  readonly name: 'StockOperation_userId_idx_a489d58a';
+                  readonly prefix: 'StockOperation_userId_idx';
+                  readonly columns: readonly ['userId'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'StockOperation';
+                    readonly columns: readonly ['userId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'User';
                     readonly columns: readonly ['id'];
                   };
                 },
@@ -2874,12 +3113,24 @@ type ContractBase = Omit<
               readonly values: readonly [
                 'INITIAL',
                 'PURCHASE',
+                'MANUAL_OUT',
                 'SALE',
                 'RETURN',
                 'ADJUSTMENT',
                 'LOSS',
                 'RESERVE',
                 'RELEASE',
+              ];
+            };
+            readonly StockOutReason: {
+              readonly kind: 'valueSet';
+              readonly values: readonly [
+                'DAMAGE',
+                'LOSS',
+                'THEFT',
+                'INTERNAL_USE',
+                'GIFT',
+                'OTHER',
               ];
             };
             readonly UserRole: {
@@ -2931,6 +3182,10 @@ type ContractBase = Omit<
     readonly StockMovement: {
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'StockMovement';
+    };
+    readonly StockOperation: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'StockOperation';
     };
     readonly StockReservation: {
       readonly namespace: 'public' & NamespaceId;
@@ -4351,6 +4606,22 @@ type ContractBase = Omit<
           };
           readonly StockMovement: {
             readonly fields: {
+              readonly averageCostAfter: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/numeric@1';
+                  readonly typeParams: { readonly precision: 12; readonly scale: 2 };
+                };
+              };
+              readonly averageCostBefore: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/numeric@1';
+                  readonly typeParams: { readonly precision: 12; readonly scale: 2 };
+                };
+              };
               readonly createdAt: {
                 readonly nullable: false;
                 readonly type: {
@@ -4363,12 +4634,28 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
               };
+              readonly note: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly operationId: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
               readonly orderId: {
                 readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
               };
+              readonly outReason: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
               readonly physicalStockAfter: {
                 readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly physicalStockBefore: {
+                readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
               };
               readonly quantity: {
@@ -4387,9 +4674,21 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
               };
+              readonly reservedStockBefore: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
               readonly type: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly unitCost: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/numeric@1';
+                  readonly typeParams: { readonly precision: 12; readonly scale: 2 };
+                };
               };
               readonly userId: {
                 readonly nullable: true;
@@ -4401,6 +4700,18 @@ type ContractBase = Omit<
               };
             };
             readonly relations: {
+              readonly operation: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'StockOperation';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: true;
+                readonly on: {
+                  readonly localFields: readonly ['operationId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
               readonly order: {
                 readonly to: {
                   readonly namespace: 'public' & NamespaceId;
@@ -4451,17 +4762,90 @@ type ContractBase = Omit<
               readonly table: 'StockMovement';
               readonly namespaceId: 'public';
               readonly fields: {
+                readonly averageCostAfter: { readonly column: 'averageCostAfter' };
+                readonly averageCostBefore: { readonly column: 'averageCostBefore' };
                 readonly createdAt: { readonly column: 'createdAt' };
                 readonly id: { readonly column: 'id' };
+                readonly note: { readonly column: 'note' };
+                readonly operationId: { readonly column: 'operationId' };
                 readonly orderId: { readonly column: 'orderId' };
+                readonly outReason: { readonly column: 'outReason' };
                 readonly physicalStockAfter: { readonly column: 'physicalStockAfter' };
+                readonly physicalStockBefore: { readonly column: 'physicalStockBefore' };
                 readonly quantity: { readonly column: 'quantity' };
                 readonly reason: { readonly column: 'reason' };
                 readonly reservationId: { readonly column: 'reservationId' };
                 readonly reservedStockAfter: { readonly column: 'reservedStockAfter' };
+                readonly reservedStockBefore: { readonly column: 'reservedStockBefore' };
                 readonly type: { readonly column: 'type' };
+                readonly unitCost: { readonly column: 'unitCost' };
                 readonly userId: { readonly column: 'userId' };
                 readonly variantId: { readonly column: 'variantId' };
+              };
+            };
+          };
+          readonly StockOperation: {
+            readonly fields: {
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly idempotencyKey: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly kind: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly note: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly reason: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly requestHash: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly userId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+            };
+            readonly relations: {
+              readonly user: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['userId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'StockOperation';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly createdAt: { readonly column: 'createdAt' };
+                readonly id: { readonly column: 'id' };
+                readonly idempotencyKey: { readonly column: 'idempotencyKey' };
+                readonly kind: { readonly column: 'kind' };
+                readonly note: { readonly column: 'note' };
+                readonly reason: { readonly column: 'reason' };
+                readonly requestHash: { readonly column: 'requestHash' };
+                readonly userId: { readonly column: 'userId' };
               };
             };
           };
@@ -4734,12 +5118,24 @@ type ContractBase = Omit<
             readonly members: readonly [
               { readonly name: 'INITIAL'; readonly value: 'INITIAL' },
               { readonly name: 'PURCHASE'; readonly value: 'PURCHASE' },
+              { readonly name: 'MANUAL_OUT'; readonly value: 'MANUAL_OUT' },
               { readonly name: 'SALE'; readonly value: 'SALE' },
               { readonly name: 'RETURN'; readonly value: 'RETURN' },
               { readonly name: 'ADJUSTMENT'; readonly value: 'ADJUSTMENT' },
               { readonly name: 'LOSS'; readonly value: 'LOSS' },
               { readonly name: 'RESERVE'; readonly value: 'RESERVE' },
               { readonly name: 'RELEASE'; readonly value: 'RELEASE' },
+            ];
+          };
+          readonly StockOutReason: {
+            readonly codecId: 'pg/text@1';
+            readonly members: readonly [
+              { readonly name: 'DAMAGE'; readonly value: 'DAMAGE' },
+              { readonly name: 'LOSS'; readonly value: 'LOSS' },
+              { readonly name: 'THEFT'; readonly value: 'THEFT' },
+              { readonly name: 'INTERNAL_USE'; readonly value: 'INTERNAL_USE' },
+              { readonly name: 'GIFT'; readonly value: 'GIFT' },
+              { readonly name: 'OTHER'; readonly value: 'OTHER' },
             ];
           };
           readonly UserRole: {
@@ -4831,12 +5227,21 @@ type ContractBase = Omit<
           readonly StockMovementType: readonly [
             { readonly name: 'INITIAL'; readonly value: 'INITIAL' },
             { readonly name: 'PURCHASE'; readonly value: 'PURCHASE' },
+            { readonly name: 'MANUAL_OUT'; readonly value: 'MANUAL_OUT' },
             { readonly name: 'SALE'; readonly value: 'SALE' },
             { readonly name: 'RETURN'; readonly value: 'RETURN' },
             { readonly name: 'ADJUSTMENT'; readonly value: 'ADJUSTMENT' },
             { readonly name: 'LOSS'; readonly value: 'LOSS' },
             { readonly name: 'RESERVE'; readonly value: 'RESERVE' },
             { readonly name: 'RELEASE'; readonly value: 'RELEASE' },
+          ];
+          readonly StockOutReason: readonly [
+            { readonly name: 'DAMAGE'; readonly value: 'DAMAGE' },
+            { readonly name: 'LOSS'; readonly value: 'LOSS' },
+            { readonly name: 'THEFT'; readonly value: 'THEFT' },
+            { readonly name: 'INTERNAL_USE'; readonly value: 'INTERNAL_USE' },
+            { readonly name: 'GIFT'; readonly value: 'GIFT' },
+            { readonly name: 'OTHER'; readonly value: 'OTHER' },
           ];
           readonly UserRole: readonly [
             { readonly name: 'OWNER'; readonly value: 'OWNER' },

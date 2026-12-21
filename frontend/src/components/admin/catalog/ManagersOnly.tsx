@@ -6,7 +6,17 @@ import { useAuth } from "../AuthProvider";
 import { EmptyState } from "../ui/Misc";
 
 /** UX gate for management screens. The API enforces the same rule on every request. */
-export function ManagersOnly({ children }: { children: React.ReactNode }) {
+export function ManagersOnly({
+  children,
+  description = "Somente proprietário e gerente podem cadastrar ou editar produtos.",
+  backHref = "/admin/produtos",
+  backLabel = "Voltar para produtos",
+}: {
+  children: React.ReactNode;
+  description?: string;
+  backHref?: string;
+  backLabel?: string;
+}) {
   const { state } = useAuth();
   if (state.status !== "authenticated") return null;
   if (state.user.role === "SELLER") {
@@ -14,10 +24,10 @@ export function ManagersOnly({ children }: { children: React.ReactNode }) {
       <EmptyState
         icon={ShieldAlert}
         title="Acesso restrito"
-        description="Somente proprietário e gerente podem cadastrar ou editar produtos."
+        description={description}
         action={
-          <Link href="/admin/produtos" className="text-sm font-medium text-indigo-700 hover:underline">
-            Voltar para produtos
+          <Link href={backHref} className="text-sm font-medium text-indigo-700 hover:underline">
+            {backLabel}
           </Link>
         }
       />
