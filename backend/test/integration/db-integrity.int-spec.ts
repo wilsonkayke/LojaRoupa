@@ -9,6 +9,7 @@
  *   truncated or dropped.
  */
 import { readFileSync } from 'node:fs';
+import { opt } from '../../src/catalog/shared/catalog-db';
 import { resolve } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
@@ -38,6 +39,7 @@ const { checkViolation, uniqueViolation, foreignKeyViolation, insufficientPrivil
 let countsBefore: Record<string, number | null>;
 const STOCK_MANAGEMENT = '20261221T0335_stock_management';
 const RESERVATION_INTEGRITY = '20261221T0411_stock_reservation_integrity';
+const CASH_SESSIONS = '20261221T1858_pos_cash_sessions';
 /** Migration state of the connected database, from the migrations' schema postchecks. */
 let state: MigrationState;
 /** StockOperation + new StockMovement columns (stock_management) present. */
@@ -107,10 +109,10 @@ describe('PostgreSQL integrity (loja_roupa)', () => {
         .toArray(),
     );
 
-  it('T02 - existem exatamente as 18 tabelas esperadas no schema public', async (ctx) => {
+  it('T02 - existem exatamente as 20 tabelas esperadas no schema public', async (ctx) => {
     if (!state.allApplied) return ctx.skip(requires(LATEST_MIGRATION));
     const rows = await publicTables();
-    expect(EXPECTED_TABLES).toHaveLength(18);
+    expect(EXPECTED_TABLES).toHaveLength(20);
     expect(rows.map((r) => r.name).sort()).toEqual([...EXPECTED_TABLES].sort());
   });
 
@@ -497,6 +499,62 @@ describe('PostgreSQL integrity (loja_roupa)', () => {
           ),
         { sqlState: checkViolation, constraint: 'stock_movement_physical_delta' },
       );
+    });
+  });
+  it('T19 - caixa: um único aberto, contas do fechamento, sessão encerrada imutável e histórico só de inserção', async (ctx) => {
+    if (!state.isApplied(CASH_SESSIONS)) return ctx.skip(requires(CASH_SESSIONS));
+    await withRollback(async (tx) => {
+      const user = await createUser(tx);
+      const key = () => `${TAG}_${uid('k').replace(/[^A-Za-z0-9_-]/g, '')}`.slice(0, 90);
+      const hash = 'a'.repeat(64);
+      // The test can only run when no real session is open (it would make the next INSERT conflict).
+      const [open] = await tx.query(tx.raw.sql`SELECT count(*)::int AS n FROM "CashSession" WHERE status = 'OPEN'`.returnsRow({ n: 'pg/int4@1' }).build());
+      if (open!.n > 0) return ctx.skip('existe um caixa aberto no banco de desenvolvimento');
+      const openSession = () =>
+        insertId(tx, tx.raw.sql`INSERT INTO "CashSession"("openingAmount", "openedById", "openKey", "openHash", "openingNote") VALUES (${'100.00'}, ${user}, ${key()}, ${hash}, ${uid('nota')}) RETURNING id`);
+      const s1 = await openSession();
+      await expectDbError(tx, openSession, { sqlState: uniqueViolation, constraint: 'cash_session_single_open' });
+      await expectDbError(
+        tx,
+        () => insertId(tx, tx.raw.sql`INSERT INTO "CashSession"("openingAmount", "openedById", "openKey", "openHash", status, "closedAt") VALUES (${'-1.00'}, ${user}, ${key()}, ${hash}, ${'CLOSED'}, now()) RETURNING id`),
+        { sqlState: checkViolation },
+      );
+      const move = (session: number, type: string, amount: string) =>
+        insertId(tx, tx.raw.sql`INSERT INTO "CashMovement"("sessionId", type, amount, reason, "userId", "idempotencyKey", "requestHash") VALUES (${session}, ${type}, ${amount}, ${uid('motivo')}, ${user}, ${key()}, ${hash}) RETURNING id`);
+      const m = await move(s1, 'SUPPLY', '50.00');
+      await expectDbError(tx, () => move(s1, 'WITHDRAWAL', '0.00'), { sqlState: checkViolation, constraint: 'cash_movement_amount_positive' });
+
+      const [priv] = await tx.query(
+        tx.raw.sql`SELECT has_table_privilege('"public"."CashMovement"', 'UPDATE') AS mu, has_table_privilege('"public"."CashMovement"', 'DELETE') AS md,
+            has_table_privilege('"public"."CashSession"', 'DELETE') AS sd, has_table_privilege('"public"."CashSession"', 'UPDATE') AS su`
+          .returnsRow({ mu: 'pg/bool@1', md: 'pg/bool@1', sd: 'pg/bool@1', su: 'pg/bool@1' })
+          .build(),
+      );
+      expect(priv).toEqual({ mu: false, md: false, sd: false, su: true });
+      await expectDbError(tx, () => exec(tx, tx.raw.sql`UPDATE "CashMovement" SET amount = 1 WHERE id = ${m}`), { sqlState: insufficientPrivilege });
+      await expectDbError(tx, () => exec(tx, tx.raw.sql`DELETE FROM "CashSession" WHERE id = ${s1}`), { sqlState: insufficientPrivilege });
+      // Opening data is immutable even while open.
+      await expectDbError(tx, () => exec(tx, tx.raw.sql`UPDATE "CashSession" SET "openingAmount" = 1 WHERE id = ${s1}`), { sqlState: '55000' });
+
+      const close = (expected: string, counted: string, difference: string, note: string | null, blind = false) =>
+        exec(
+          tx,
+          tx.raw.sql`UPDATE "CashSession" SET status = 'CLOSED', "closedById" = ${user}, "closedAt" = now(), "closingKey" = ${key()}, "closingHash" = ${hash},
+              "suppliesTotal" = ${'50.00'}, "withdrawalsTotal" = ${'0.00'}, "expectedAmount" = ${expected}, "countedAmount" = ${counted}, difference = ${difference},
+              "closingNote" = ${opt(note, 'pg/text@1')}::text, "blindClose" = ${blind} WHERE id = ${s1}`,
+        );
+      // Server math is enforced by the database too.
+      await expectDbError(tx, () => close('140.00', '140.00', '0.00', null), { sqlState: checkViolation, constraint: 'cash_session_closing_math' });
+      await expectDbError(tx, () => close('150.00', '140.00', '-10.00', null), { sqlState: checkViolation, constraint: 'cash_session_closing_note_required' });
+      await expectDbError(tx, () => close('150.00', '150.00', '0.00', null, true), { sqlState: checkViolation, constraint: 'cash_session_closing_note_required' });
+      await close('150.00', '140.00', '-10.00', uid('falta'));
+
+      // Closed: immutable, no reopening, no new movements.
+      await expectDbError(tx, () => exec(tx, tx.raw.sql`UPDATE "CashSession" SET status = 'OPEN' WHERE id = ${s1}`), { sqlState: '55000' });
+      await expectDbError(tx, () => exec(tx, tx.raw.sql`UPDATE "CashSession" SET "closingNote" = ${'editada'} WHERE id = ${s1}`), { sqlState: '55000' });
+      await expectDbError(tx, () => move(s1, 'SUPPLY', '1.00'), { sqlState: '55000' });
+      // A new, sequential session may open after closing.
+      expect(await openSession()).toBeGreaterThan(s1);
     });
   });
 });

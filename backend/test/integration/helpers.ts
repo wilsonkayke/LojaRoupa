@@ -150,6 +150,8 @@ export function createPdvOrder(tx: Tx) {
 
 /** Application tables of the contract (contract.prisma). T02 checks the database has exactly these. */
 export const EXPECTED_TABLES = [
+  'CashMovement',
+  'CashSession',
   'Category',
   'Customer',
   'DeliveryZone',
@@ -226,6 +228,19 @@ export async function leftoverRows(): Promise<number> {
       db.raw.sql`SELECT count(*)::int AS n FROM "StockOperation" WHERE "idempotencyKey" LIKE ${like} OR reason LIKE ${like}`.returnsRow({ n: 'pg/int4@1' }).build(),
     );
     n += ops[0]!.n;
+  }
+  const existing = await existingExpectedTables();
+  if (existing.includes('CashSession')) {
+    const cash = await db.query(
+      db.raw.sql`SELECT count(*)::int AS n FROM "CashSession" WHERE "openKey" LIKE ${like} OR "openingNote" LIKE ${like} OR "closingNote" LIKE ${like}`.returnsRow({ n: 'pg/int4@1' }).build(),
+    );
+    n += cash[0]!.n;
+  }
+  if (existing.includes('CashMovement')) {
+    const moves = await db.query(
+      db.raw.sql`SELECT count(*)::int AS n FROM "CashMovement" WHERE "idempotencyKey" LIKE ${like} OR reason LIKE ${like}`.returnsRow({ n: 'pg/int4@1' }).build(),
+    );
+    n += moves[0]!.n;
   }
   return n;
 }

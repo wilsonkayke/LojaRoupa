@@ -31,6 +31,8 @@ import { ConfirmDialog, Dialog } from "../ui/Dialog";
 import { Badge, EmptyState } from "../ui/Misc";
 import { Alert, Spinner } from "../ui/States";
 import { DiscountDialog } from "./DiscountDialog";
+import { CashIndicator } from "../cash/CashIndicator";
+import { useCurrentCash } from "../cash/useCurrentCash";
 import { HeldSalesDialog } from "./HeldSalesDialog";
 import { ProductPicker } from "./ProductPicker";
 
@@ -255,6 +257,8 @@ function CartLine({
 export function PosPage() {
   const { state } = useAuth();
   const user = state.status === "authenticated" ? state.user : null;
+  // Cash drawer status (display only here: the PDV works with the cash closed).
+  const cash = useCurrentCash();
 
   // ------------------------------------------------------------ catalog
   const [search, setSearch] = useState("");
@@ -781,6 +785,7 @@ export function PosPage() {
         <div className="shrink-0 space-y-2 border-b border-slate-200 bg-white px-4 py-3">
           <div className="flex items-center gap-2">
             <h1 className="shrink-0 text-base font-semibold text-slate-900">PDV</h1>
+            <CashIndicator cash={cash.data} error={cash.error} onChanged={cash.reload} />
             <div className="relative flex-1">
               <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" aria-hidden />
               <input
@@ -1072,13 +1077,16 @@ export function PosPage() {
       >
         <div className="space-y-2 text-sm text-slate-700">
           <p>
-            A finalização da venda depende da próxima etapa do PDV: abertura de caixa, pagamentos (dinheiro, Pix, crédito e débito, mistos e parcelados), troco
+            A finalização da venda depende da próxima etapa do PDV: pagamentos (dinheiro, Pix, crédito e débito, mistos e parcelados), troco
             e comprovante.
           </p>
           <p>
             Nesta versão o carrinho não baixa nem reserva estoque. Para pausar o atendimento, use <strong>Espera (F4)</strong>.
           </p>
           {quote && !quote.valid && <Alert tone="warning">O carrinho possui pendências destacadas que precisam ser resolvidas antes da finalização.</Alert>}
+          {cash.data && !cash.data.open && (
+            <Alert tone="warning">O caixa está fechado. Abra o caixa (indicador no topo do PDV) antes da futura finalização das vendas.</Alert>
+          )}
         </div>
       </Dialog>
     </div>

@@ -76,12 +76,14 @@ export async function prepareCatalogSchema(tx: Tx): Promise<SchemaMode> {
   const state = await migrationState(tx);
   if (state.allApplied) return 'migrated';
 
-  // Pending migrations that only CREATE new tables (e.g. 20261221T1619_pos_held_sales)
+  // Pending migrations that only CREATE new tables (e.g. 20261221T1858_pos_cash_sessions)
   // leave the existing schema untouched: the real catalog/stock/order tables are
   // used and only the new tables exist, as temp tables, inside the test transaction.
+  // grant.* and trigger.* ops are not replayed there (temp tables carry neither
+  // grants nor the guard triggers): tests of those guards require the migration applied.
   const created = state.pending.flatMap(tablesCreatedBy);
   const pendingOps = state.pending.flatMap(readOps);
-  if (created.length && pendingOps.every((op) => op.id.startsWith('grant.') || (opTable(op) !== undefined && created.includes(opTable(op)!)))) {
+  if (created.length && pendingOps.every((op) => op.id.startsWith('grant.') || op.id.startsWith('trigger.') || (opTable(op) !== undefined && created.includes(opTable(op)!)))) {
     // Idempotent: a test may build the app more than once in the same transaction.
     const [present] = await tx.query(
       tx.raw.sql`SELECT count(*)::int AS n FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace

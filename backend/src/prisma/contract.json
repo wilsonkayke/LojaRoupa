@@ -4,6 +4,14 @@
   "target": "postgres",
   "profileHash": "3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2",
   "roots": {
+    "CashMovement": {
+      "model": "CashMovement",
+      "namespace": "public"
+    },
+    "CashSession": {
+      "model": "CashSession",
+      "namespace": "public"
+    },
     "Category": {
       "model": "Category",
       "namespace": "public"
@@ -81,6 +89,32 @@
     "namespaces": {
       "public": {
         "enum": {
+          "CashMovementType": {
+            "codecId": "pg/text@1",
+            "members": [
+              {
+                "name": "SUPPLY",
+                "value": "SUPPLY"
+              },
+              {
+                "name": "WITHDRAWAL",
+                "value": "WITHDRAWAL"
+              }
+            ]
+          },
+          "CashSessionStatus": {
+            "codecId": "pg/text@1",
+            "members": [
+              {
+                "name": "OPEN",
+                "value": "OPEN"
+              },
+              {
+                "name": "CLOSED",
+                "value": "CLOSED"
+              }
+            ]
+          },
           "DeliveryFeeStatus": {
             "codecId": "pg/text@1",
             "members": [
@@ -469,6 +503,464 @@
           }
         },
         "models": {
+          "CashMovement": {
+            "fields": {
+              "amount": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/numeric@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 12,
+                    "scale": 2
+                  }
+                }
+              },
+              "createdAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "idempotencyKey": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "reason": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "requestHash": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "sessionId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "type": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                },
+                "valueSet": {
+                  "entityKind": "enum",
+                  "entityName": "CashMovementType",
+                  "namespaceId": "public",
+                  "plane": "domain"
+                }
+              },
+              "userId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "session": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "sessionId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "CashSession",
+                  "namespace": "public"
+                }
+              },
+              "user": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "userId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "User",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "amount": {
+                  "column": "amount"
+                },
+                "createdAt": {
+                  "column": "createdAt"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "idempotencyKey": {
+                  "column": "idempotencyKey"
+                },
+                "reason": {
+                  "column": "reason"
+                },
+                "requestHash": {
+                  "column": "requestHash"
+                },
+                "sessionId": {
+                  "column": "sessionId"
+                },
+                "type": {
+                  "column": "type"
+                },
+                "userId": {
+                  "column": "userId"
+                }
+              },
+              "namespaceId": "public",
+              "table": "CashMovement"
+            }
+          },
+          "CashSession": {
+            "fields": {
+              "blindClose": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/bool@1",
+                  "kind": "scalar"
+                }
+              },
+              "closedAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "closedById": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "closingHash": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "closingKey": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "closingNote": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "countedAmount": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/numeric@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 12,
+                    "scale": 2
+                  }
+                }
+              },
+              "createdAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "difference": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/numeric@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 12,
+                    "scale": 2
+                  }
+                }
+              },
+              "expectedAmount": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/numeric@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 12,
+                    "scale": 2
+                  }
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "openHash": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "openKey": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "openedAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "openedById": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "openingAmount": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/numeric@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 12,
+                    "scale": 2
+                  }
+                }
+              },
+              "openingNote": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "status": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                },
+                "valueSet": {
+                  "entityKind": "enum",
+                  "entityName": "CashSessionStatus",
+                  "namespaceId": "public",
+                  "plane": "domain"
+                }
+              },
+              "suppliesTotal": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/numeric@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 12,
+                    "scale": 2
+                  }
+                }
+              },
+              "updatedAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "withdrawalsTotal": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/numeric@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 12,
+                    "scale": 2
+                  }
+                }
+              }
+            },
+            "relations": {
+              "closedBy": {
+                "cardinality": "N:1",
+                "nullable": true,
+                "on": {
+                  "localFields": [
+                    "closedById"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "User",
+                  "namespace": "public"
+                }
+              },
+              "movements": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "sessionId"
+                  ]
+                },
+                "to": {
+                  "model": "CashMovement",
+                  "namespace": "public"
+                }
+              },
+              "openedBy": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "openedById"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "User",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "blindClose": {
+                  "column": "blindClose"
+                },
+                "closedAt": {
+                  "column": "closedAt"
+                },
+                "closedById": {
+                  "column": "closedById"
+                },
+                "closingHash": {
+                  "column": "closingHash"
+                },
+                "closingKey": {
+                  "column": "closingKey"
+                },
+                "closingNote": {
+                  "column": "closingNote"
+                },
+                "countedAmount": {
+                  "column": "countedAmount"
+                },
+                "createdAt": {
+                  "column": "createdAt"
+                },
+                "difference": {
+                  "column": "difference"
+                },
+                "expectedAmount": {
+                  "column": "expectedAmount"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "openHash": {
+                  "column": "openHash"
+                },
+                "openKey": {
+                  "column": "openKey"
+                },
+                "openedAt": {
+                  "column": "openedAt"
+                },
+                "openedById": {
+                  "column": "openedById"
+                },
+                "openingAmount": {
+                  "column": "openingAmount"
+                },
+                "openingNote": {
+                  "column": "openingNote"
+                },
+                "status": {
+                  "column": "status"
+                },
+                "suppliesTotal": {
+                  "column": "suppliesTotal"
+                },
+                "updatedAt": {
+                  "column": "updatedAt"
+                },
+                "withdrawalsTotal": {
+                  "column": "withdrawalsTotal"
+                }
+              },
+              "namespaceId": "public",
+              "table": "CashSession"
+            }
+          },
           "Category": {
             "fields": {
               "active": {
@@ -3805,6 +4297,491 @@
       "public": {
         "entries": {
           "table": {
+            "CashMovement": {
+              "checks": [
+                {
+                  "expression": "\"type\" IN ('SUPPLY', 'WITHDRAWAL')",
+                  "name": "CashMovement_type_check_d163f325",
+                  "prefix": "CashMovement_type_check"
+                },
+                {
+                  "expression": "\"amount\" > 0",
+                  "name": "cash_movement_amount_positive_ed0d10ac",
+                  "prefix": "cash_movement_amount_positive"
+                },
+                {
+                  "expression": "\"idempotencyKey\" ~ '^[A-Za-z0-9_-]{16,100}$' AND \"requestHash\" ~ '^[0-9a-f]{64}$'",
+                  "name": "cash_movement_key_format_e3d81d51",
+                  "prefix": "cash_movement_key_format"
+                },
+                {
+                  "expression": "btrim(\"reason\") <> '' AND char_length(\"reason\") <= 500",
+                  "name": "cash_movement_reason_valid_26874c4d",
+                  "prefix": "cash_movement_reason_valid"
+                }
+              ],
+              "columns": {
+                "amount": {
+                  "codecId": "pg/numeric@1",
+                  "dataType": "pg/numeric",
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 12,
+                    "scale": 2
+                  }
+                },
+                "createdAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "id": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "default": {
+                    "expression": "autoincrement()",
+                    "kind": "function"
+                  },
+                  "nullable": false
+                },
+                "idempotencyKey": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "reason": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "requestHash": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "sessionId": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                },
+                "type": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false,
+                  "valueSet": {
+                    "entityKind": "valueSet",
+                    "entityName": "CashMovementType",
+                    "namespaceId": "public",
+                    "plane": "storage"
+                  }
+                },
+                "userId": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "index": {
+                    "name": "CashMovement_sessionId_idx_29f415d4"
+                  },
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "sessionId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "CashMovement"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "CashSession"
+                  }
+                },
+                {
+                  "index": {
+                    "name": "CashMovement_userId_idx_a489d58a"
+                  },
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "userId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "CashMovement"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "User"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "sessionId",
+                    "createdAt"
+                  ],
+                  "name": "CashMovement_sessionId_createdAt_idx_9c04f880",
+                  "prefix": "CashMovement_sessionId_createdAt_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "sessionId"
+                  ],
+                  "name": "CashMovement_sessionId_idx_29f415d4",
+                  "prefix": "CashMovement_sessionId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "userId"
+                  ],
+                  "name": "CashMovement_userId_idx_a489d58a",
+                  "prefix": "CashMovement_userId_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": [
+                {
+                  "columns": [
+                    "idempotencyKey"
+                  ]
+                }
+              ]
+            },
+            "CashSession": {
+              "checks": [
+                {
+                  "expression": "\"status\" IN ('OPEN', 'CLOSED')",
+                  "name": "CashSession_status_check_32214e16",
+                  "prefix": "CashSession_status_check"
+                },
+                {
+                  "expression": "(\"status\" = 'OPEN') = (\"closedAt\" IS NULL) AND (\"closedAt\" IS NULL) = (\"closedById\" IS NULL) AND (\"closedAt\" IS NULL) = (\"closingKey\" IS NULL) AND (\"closedAt\" IS NULL) = (\"closingHash\" IS NULL) AND (\"closedAt\" IS NULL) = (\"suppliesTotal\" IS NULL) AND (\"closedAt\" IS NULL) = (\"withdrawalsTotal\" IS NULL) AND (\"closedAt\" IS NULL) = (\"expectedAmount\" IS NULL) AND (\"closedAt\" IS NULL) = (\"countedAmount\" IS NULL) AND (\"closedAt\" IS NULL) = (\"difference\" IS NULL) AND (\"closedAt\" IS NULL) = (\"blindClose\" IS NULL)",
+                  "name": "cash_session_closing_complete_2b5da5f6",
+                  "prefix": "cash_session_closing_complete"
+                },
+                {
+                  "expression": "\"closedAt\" IS NULL OR (\"closingKey\" ~ '^[A-Za-z0-9_-]{16,100}$' AND \"closingHash\" ~ '^[0-9a-f]{64}$' AND \"closedAt\" >= \"openedAt\")",
+                  "name": "cash_session_closing_key_format_4c8f8081",
+                  "prefix": "cash_session_closing_key_format"
+                },
+                {
+                  "expression": "\"closedAt\" IS NULL OR (\"suppliesTotal\" >= 0 AND \"withdrawalsTotal\" >= 0 AND \"countedAmount\" >= 0 AND \"expectedAmount\" >= 0 AND \"expectedAmount\" = \"openingAmount\" + \"suppliesTotal\" - \"withdrawalsTotal\" AND \"difference\" = \"countedAmount\" - \"expectedAmount\")",
+                  "name": "cash_session_closing_math_b63dcad3",
+                  "prefix": "cash_session_closing_math"
+                },
+                {
+                  "expression": "\"closedAt\" IS NULL OR ((\"difference\" = 0 AND \"blindClose\" = false) OR \"closingNote\" IS NOT NULL)",
+                  "name": "cash_session_closing_note_required_e7659162",
+                  "prefix": "cash_session_closing_note_required"
+                },
+                {
+                  "expression": "\"closingNote\" IS NULL OR (btrim(\"closingNote\") <> '' AND char_length(\"closingNote\") <= 500)",
+                  "name": "cash_session_closing_note_valid_20cd5595",
+                  "prefix": "cash_session_closing_note_valid"
+                },
+                {
+                  "expression": "\"openKey\" ~ '^[A-Za-z0-9_-]{16,100}$' AND \"openHash\" ~ '^[0-9a-f]{64}$'",
+                  "name": "cash_session_open_key_format_ac4d6a00",
+                  "prefix": "cash_session_open_key_format"
+                },
+                {
+                  "expression": "\"openingAmount\" >= 0",
+                  "name": "cash_session_opening_non_negative_94a185dc",
+                  "prefix": "cash_session_opening_non_negative"
+                },
+                {
+                  "expression": "\"openingNote\" IS NULL OR (btrim(\"openingNote\") <> '' AND char_length(\"openingNote\") <= 500)",
+                  "name": "cash_session_opening_note_valid_8cda4082",
+                  "prefix": "cash_session_opening_note_valid"
+                }
+              ],
+              "columns": {
+                "blindClose": {
+                  "codecId": "pg/bool@1",
+                  "dataType": "pg/bool",
+                  "nullable": true
+                },
+                "closedAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": true,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "closedById": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": true
+                },
+                "closingHash": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
+                "closingKey": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
+                "closingNote": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
+                "countedAmount": {
+                  "codecId": "pg/numeric@1",
+                  "dataType": "pg/numeric",
+                  "nullable": true,
+                  "typeParams": {
+                    "precision": 12,
+                    "scale": 2
+                  }
+                },
+                "createdAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "difference": {
+                  "codecId": "pg/numeric@1",
+                  "dataType": "pg/numeric",
+                  "nullable": true,
+                  "typeParams": {
+                    "precision": 12,
+                    "scale": 2
+                  }
+                },
+                "expectedAmount": {
+                  "codecId": "pg/numeric@1",
+                  "dataType": "pg/numeric",
+                  "nullable": true,
+                  "typeParams": {
+                    "precision": 12,
+                    "scale": 2
+                  }
+                },
+                "id": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "default": {
+                    "expression": "autoincrement()",
+                    "kind": "function"
+                  },
+                  "nullable": false
+                },
+                "openHash": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "openKey": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "openedAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "openedById": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                },
+                "openingAmount": {
+                  "codecId": "pg/numeric@1",
+                  "dataType": "pg/numeric",
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 12,
+                    "scale": 2
+                  }
+                },
+                "openingNote": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
+                "status": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "default": {
+                    "kind": "literal",
+                    "value": "OPEN"
+                  },
+                  "nullable": false,
+                  "valueSet": {
+                    "entityKind": "valueSet",
+                    "entityName": "CashSessionStatus",
+                    "namespaceId": "public",
+                    "plane": "storage"
+                  }
+                },
+                "suppliesTotal": {
+                  "codecId": "pg/numeric@1",
+                  "dataType": "pg/numeric",
+                  "nullable": true,
+                  "typeParams": {
+                    "precision": 12,
+                    "scale": 2
+                  }
+                },
+                "updatedAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "withdrawalsTotal": {
+                  "codecId": "pg/numeric@1",
+                  "dataType": "pg/numeric",
+                  "nullable": true,
+                  "typeParams": {
+                    "precision": 12,
+                    "scale": 2
+                  }
+                }
+              },
+              "foreignKeys": [
+                {
+                  "index": {
+                    "name": "CashSession_openedById_idx_40bfe2c9"
+                  },
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "openedById"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "CashSession"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "User"
+                  }
+                },
+                {
+                  "index": {
+                    "name": "CashSession_closedById_idx_3fbe6e44"
+                  },
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "closedById"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "CashSession"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "User"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "closedById"
+                  ],
+                  "name": "CashSession_closedById_idx_3fbe6e44",
+                  "prefix": "CashSession_closedById_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "openedAt"
+                  ],
+                  "name": "CashSession_openedAt_idx_64a04fed",
+                  "prefix": "CashSession_openedAt_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "openedById"
+                  ],
+                  "name": "CashSession_openedById_idx_40bfe2c9",
+                  "prefix": "CashSession_openedById_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "status"
+                  ],
+                  "name": "cash_session_single_open_39ca486a",
+                  "prefix": "cash_session_single_open",
+                  "unique": true,
+                  "where": "(\"status\" = 'OPEN')"
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": [
+                {
+                  "columns": [
+                    "openKey"
+                  ]
+                },
+                {
+                  "columns": [
+                    "closingKey"
+                  ]
+                }
+              ]
+            },
             "Category": {
               "columns": {
                 "active": {
@@ -7323,6 +8300,20 @@
             }
           },
           "valueSet": {
+            "CashMovementType": {
+              "kind": "valueSet",
+              "values": [
+                "SUPPLY",
+                "WITHDRAWAL"
+              ]
+            },
+            "CashSessionStatus": {
+              "kind": "valueSet",
+              "values": [
+                "OPEN",
+                "CLOSED"
+              ]
+            },
             "DeliveryFeeStatus": {
               "kind": "valueSet",
               "values": [
@@ -7493,12 +8484,33 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "44156a8a07609f1390ffda24db19844600fbc280919305f7d324586cba281a36"
+    "storageHash": "0b999e5304fa2ad0fd91115ccd18e2d7956354854fdbd670ead0648d97a0a32d"
   },
   "execution": {
-    "executionHash": "5380ac271bbc037c496f7e0376c42590dc5c6d8f8ccfc711faff1bdd2dc7a219",
+    "executionHash": "b981c13fd57eeb1f99971b46443bf65a1e1ab5ca6e8737d4ef9ff8449862700d",
     "mutations": {
       "defaults": [
+        {
+          "onCreate": {
+            "id": "timestampNow",
+            "kind": "generator",
+            "params": {
+              "precision": 3
+            }
+          },
+          "onUpdate": {
+            "id": "timestampNow",
+            "kind": "generator",
+            "params": {
+              "precision": 3
+            }
+          },
+          "ref": {
+            "entry": "CashSession",
+            "field": "updatedAt",
+            "namespace": "public"
+          }
+        },
         {
           "onCreate": {
             "id": "timestampNow",

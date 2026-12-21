@@ -14,9 +14,9 @@ import 'dotenv/config';
 import { randomUUID } from 'node:crypto';
 import postgres from '@prisma/orm-postgres/runtime';
 import { contractFromJson } from '@prisma/orm-postgres/static';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import type { AuthenticatedUser, Role } from '../../src/auth/auth.types';
-import { CatalogDb } from '../../src/catalog/shared/catalog-db';
+import { CatalogDb, intCsv } from '../../src/catalog/shared/catalog-db';
 import { PosCartService } from '../../src/pos/pos-cart.service';
 import { PosHeldSalesService } from '../../src/pos/pos-held-sales.service';
 import { PosRepository } from '../../src/pos/pos.repository';
@@ -118,6 +118,56 @@ const settle = <T>(p: Promise<T>) =>
       { p: 'pg/int4@1', r: 'pg/int4@1', m: 'pg/int4@1', res: 'pg/int4@1', orders: 'pg/int4@1', payments: 'pg/int4@1' },
     );
 
+  /**
+   * Held sales of THIS run only: every one is created, sold by or claimed by one of
+   * the run's own synthetic users (created in beforeAll with this run's TAG), so
+   * sales of other runs or real sales are never touched.
+   */
+  const openOfRun = async () => {
+    const ids = Object.values(users).map((u) => u.id);
+    if (!ids.length) return [];
+    const csv = intCsv(ids);
+    return tx(a, (t) =>
+      t
+        .query(
+          t.raw.sql`SELECT id, status FROM "PosHeldSale"
+            WHERE status IN ('HELD', 'RESUMING')
+              AND ("createdById" = ANY(string_to_array(${csv}, ',')::int[]) OR "sellerId" = ANY(string_to_array(${csv}, ',')::int[])
+                OR "claimedById" = ANY(string_to_array(${csv}, ',')::int[]))
+            ORDER BY id`
+            .returnsRow({ id: 'pg/int4@1', status: 'pg/text@1' })
+            .build(),
+        )
+        .toArray(),
+    );
+  };
+
+  /**
+   * Logical closing through the real service, never a direct UPDATE or DELETE:
+   * an interrupted recovery (RESUMING) is released by the run's manager, then
+   * every waiting sale is discarded. History (claim, release, resolution) is kept.
+   * Runs after every test, failed ones included, so the suite never accumulates
+   * open sales against the global MAX_HELD_SALES; any sale left open fails loudly.
+   */
+  async function closeRunSales(stage: string) {
+    const failures: string[] = [];
+    for (const s of await openOfRun()) {
+      try {
+        if (s.status === 'RESUMING') await held(a).release(s.id, users.manager);
+        await held(a).discard(s.id, users.manager);
+      } catch (error) {
+        const code = (error as { response?: { code?: string } })?.response?.code ?? (error instanceof Error ? error.message : String(error));
+        failures.push(`#${s.id} (${s.status}): ${code}`);
+      }
+    }
+    const left = await openOfRun();
+    if (failures.length || left.length) {
+      throw new Error(
+        `Limpeza das vendas em espera da suíte não concluída (${stage}): falhas=[${failures.join('; ')}] ainda abertas=[${left.map((s) => `#${s.id} ${s.status}`).join(', ')}]`,
+      );
+    }
+  }
+
   beforeAll(async () => {
     assertIsolatedPos(url!, process.env['DATABASE_URL']);
     a = postgres<Contract>({ contract: contractFromJson<Contract>(contractJson), url: url! });
@@ -129,9 +179,18 @@ const settle = <T>(p: Promise<T>) =>
     users.manager = await user('MANAGER');
   });
 
+  afterEach(async () => {
+    if (users.manager) await closeRunSales('afterEach');
+  });
+
   afterAll(async () => {
-    await a?.close();
-    await b?.close();
+    try {
+      // Final guarantee: nothing of this run stays open (also covers a failed afterEach).
+      if (a && users.manager) await closeRunSales('afterAll');
+    } finally {
+      await a?.close();
+      await b?.close();
+    }
   });
 
   it('H01 - duas recuperações simultâneas da mesma venda: exatamente uma vence; a outra espera o bloqueio e é recusada', async () => {

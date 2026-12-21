@@ -691,6 +691,100 @@ model PosHeldSale {
 }
 
 // -----------------------------------------------------------------------------
+// PDV — caixa (sessão financeira da gaveta de dinheiro)
+// -----------------------------------------------------------------------------
+
+enum CashSessionStatus {
+  @@type("pg/text@1")
+  OPEN   = "OPEN"
+  CLOSED = "CLOSED"
+}
+
+// Movimentos de dinheiro físico. Entram no saldo esperado com o sinal do tipo
+// (ver src/cash/cash-math.ts). Recebimentos em dinheiro, troco e estornos
+// entrarão aqui como novos tipos quando os pagamentos existirem; Pix e cartão
+// nunca entram no saldo da gaveta.
+enum CashMovementType {
+  @@type("pg/text@1")
+  SUPPLY     = "SUPPLY"
+  WITHDRAWAL = "WITHDRAWAL"
+}
+
+// Sessão de caixa da loja. Um único caixa aberto por vez (índice único
+// parcial; um futuro terminal entra como coluna do índice). O saldo inicial
+// fica SÓ aqui (openingAmount), nunca como movimento: não é contado duas vezes.
+// Fechamento: grava os totais, o saldo esperado (calculado no servidor), o
+// contado e a diferença (contado − esperado). Depois de fechada, a sessão é
+// imutável (gatilho cash_session_guard) e não aceita novos movimentos
+// (gatilho cash_movement_open_session). Sem exclusão física.
+// openKey/closingKey: chaves de idempotência do cliente; *Hash: SHA-256 do
+// pedido normalizado (mesma chave com outros dados = conflito).
+// SERVIÇO: toda operação trava a linha da sessão (FOR UPDATE) antes de ler saldos.
+model CashSession {
+  id               Int               @id @default(autoincrement())
+  status           CashSessionStatus @default(OPEN)
+  openingAmount    Money
+  openingNote      String?
+  openedById       Int
+  openedBy         User              @relation("CashSessionOpenedBy", fields: [openedById], references: [id], onDelete: Restrict)
+  openedAt         DateTime          @default(now())
+  openKey          String            @unique
+  openHash         String
+  closedById       Int?
+  closedBy         User?             @relation("CashSessionClosedBy", fields: [closedById], references: [id], onDelete: Restrict)
+  closedAt         DateTime?
+  closingKey       String?           @unique
+  closingHash      String?
+  suppliesTotal    Money?
+  withdrawalsTotal Money?
+  expectedAmount   Money?
+  countedAmount    Money?
+  difference       Money?
+  closingNote      String?
+  // Fechamento às cegas (feito por vendedor, sem ver o saldo esperado).
+  blindClose       Boolean?
+  movements        CashMovement[]
+  +Timestamps
+
+  @@index([status], where: sql`("status" = 'OPEN')`, unique: true, name: "cash_session_single_open")
+  @@index([openedAt])
+  @@index([openedById])
+  @@index([closedById])
+  @@check(expression: sql`"openingAmount" >= 0`, name: "cash_session_opening_non_negative")
+  @@check(expression: sql`"openKey" ~ '^[A-Za-z0-9_-]{16,100}$' AND "openHash" ~ '^[0-9a-f]{64}$'`, name: "cash_session_open_key_format")
+  @@check(expression: sql`"openingNote" IS NULL OR (btrim("openingNote") <> '' AND char_length("openingNote") <= 500)`, name: "cash_session_opening_note_valid")
+  @@check(expression: sql`("status" = 'OPEN') = ("closedAt" IS NULL) AND ("closedAt" IS NULL) = ("closedById" IS NULL) AND ("closedAt" IS NULL) = ("closingKey" IS NULL) AND ("closedAt" IS NULL) = ("closingHash" IS NULL) AND ("closedAt" IS NULL) = ("suppliesTotal" IS NULL) AND ("closedAt" IS NULL) = ("withdrawalsTotal" IS NULL) AND ("closedAt" IS NULL) = ("expectedAmount" IS NULL) AND ("closedAt" IS NULL) = ("countedAmount" IS NULL) AND ("closedAt" IS NULL) = ("difference" IS NULL) AND ("closedAt" IS NULL) = ("blindClose" IS NULL)`, name: "cash_session_closing_complete")
+  @@check(expression: sql`"closedAt" IS NULL OR ("closingKey" ~ '^[A-Za-z0-9_-]{16,100}$' AND "closingHash" ~ '^[0-9a-f]{64}$' AND "closedAt" >= "openedAt")`, name: "cash_session_closing_key_format")
+  @@check(expression: sql`"closedAt" IS NULL OR ("suppliesTotal" >= 0 AND "withdrawalsTotal" >= 0 AND "countedAmount" >= 0 AND "expectedAmount" >= 0 AND "expectedAmount" = "openingAmount" + "suppliesTotal" - "withdrawalsTotal" AND "difference" = "countedAmount" - "expectedAmount")`, name: "cash_session_closing_math")
+  @@check(expression: sql`"closingNote" IS NULL OR (btrim("closingNote") <> '' AND char_length("closingNote") <= 500)`, name: "cash_session_closing_note_valid")
+  // Divergência sempre justificada; fechamento às cegas sempre com observação de conferência.
+  @@check(expression: sql`"closedAt" IS NULL OR (("difference" = 0 AND "blindClose" = false) OR "closingNote" IS NOT NULL)`, name: "cash_session_closing_note_required")
+}
+
+// Suprimento ou sangria de uma sessão aberta. Histórico imutável: a aplicação
+// só tem SELECT e INSERT. Valor sempre positivo; o tipo define o sinal.
+// SERVIÇO: sangria nunca acima do saldo esperado, verificado com a sessão travada.
+model CashMovement {
+  id             Int              @id @default(autoincrement())
+  sessionId      Int
+  session        CashSession      @relation(fields: [sessionId], references: [id], onDelete: Restrict)
+  type           CashMovementType
+  amount         Money
+  reason         String
+  userId         Int
+  user           User             @relation("CashMovementUser", fields: [userId], references: [id], onDelete: Restrict)
+  idempotencyKey String           @unique
+  requestHash    String
+  createdAt      DateTime         @default(now())
+
+  @@index([sessionId, createdAt])
+  @@index([userId])
+  @@check(expression: sql`"amount" > 0`, name: "cash_movement_amount_positive")
+  @@check(expression: sql`btrim("reason") <> '' AND char_length("reason") <= 500`, name: "cash_movement_reason_valid")
+  @@check(expression: sql`"idempotencyKey" ~ '^[A-Za-z0-9_-]{16,100}$' AND "requestHash" ~ '^[0-9a-f]{64}$'`, name: "cash_movement_key_format")
+}
+
+// -----------------------------------------------------------------------------
 // Impressão
 // -----------------------------------------------------------------------------
 

@@ -1,0 +1,862 @@
+[
+  {
+    "id": "table.CashMovement",
+    "label": "Create table \"CashMovement\"",
+    "summary": "Creates table \"CashMovement\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "CashMovement"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"CashMovement\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"CashMovement\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"CashMovement\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"CashMovement\"",
+        "sql": "CREATE TABLE \"public\".\"CashMovement\" (\n  \"amount\" numeric(12,2) NOT NULL,\n  \"createdAt\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  \"id\" SERIAL NOT NULL,\n  \"idempotencyKey\" text NOT NULL,\n  \"reason\" text NOT NULL,\n  \"requestHash\" text NOT NULL,\n  \"sessionId\" int4 NOT NULL,\n  \"type\" text NOT NULL,\n  \"userId\" int4 NOT NULL,\n  PRIMARY KEY (\"id\"),\n  CONSTRAINT \"CashMovement_type_check_d163f325\" CHECK (\"type\" IN ('SUPPLY', 'WITHDRAWAL')),\n  CONSTRAINT \"cash_movement_amount_positive_ed0d10ac\" CHECK (\"amount\" > 0),\n  CONSTRAINT \"cash_movement_key_format_e3d81d51\" CHECK (\"idempotencyKey\" ~ '^[A-Za-z0-9_-]{16,100}$' AND \"requestHash\" ~ '^[0-9a-f]{64}$'),\n  CONSTRAINT \"cash_movement_reason_valid_26874c4d\" CHECK (btrim(\"reason\") <> '' AND char_length(\"reason\") <= 500)\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"CashMovement\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"CashMovement\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"CashMovement\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.CashSession",
+    "label": "Create table \"CashSession\"",
+    "summary": "Creates table \"CashSession\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "CashSession"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"CashSession\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"CashSession\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"CashSession\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"CashSession\"",
+        "sql": "CREATE TABLE \"public\".\"CashSession\" (\n  \"blindClose\" bool,\n  \"closedAt\" timestamptz(3),\n  \"closedById\" int4,\n  \"closingHash\" text,\n  \"closingKey\" text,\n  \"closingNote\" text,\n  \"countedAmount\" numeric(12,2),\n  \"createdAt\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  \"difference\" numeric(12,2),\n  \"expectedAmount\" numeric(12,2),\n  \"id\" SERIAL NOT NULL,\n  \"openHash\" text NOT NULL,\n  \"openKey\" text NOT NULL,\n  \"openedAt\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  \"openedById\" int4 NOT NULL,\n  \"openingAmount\" numeric(12,2) NOT NULL,\n  \"openingNote\" text,\n  \"status\" text DEFAULT 'OPEN' NOT NULL,\n  \"suppliesTotal\" numeric(12,2),\n  \"updatedAt\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  \"withdrawalsTotal\" numeric(12,2),\n  PRIMARY KEY (\"id\"),\n  CONSTRAINT \"CashSession_status_check_32214e16\" CHECK (\"status\" IN ('OPEN', 'CLOSED')),\n  CONSTRAINT \"cash_session_closing_complete_2b5da5f6\" CHECK ((\"status\" = 'OPEN') = (\"closedAt\" IS NULL) AND (\"closedAt\" IS NULL) = (\"closedById\" IS NULL) AND (\"closedAt\" IS NULL) = (\"closingKey\" IS NULL) AND (\"closedAt\" IS NULL) = (\"closingHash\" IS NULL) AND (\"closedAt\" IS NULL) = (\"suppliesTotal\" IS NULL) AND (\"closedAt\" IS NULL) = (\"withdrawalsTotal\" IS NULL) AND (\"closedAt\" IS NULL) = (\"expectedAmount\" IS NULL) AND (\"closedAt\" IS NULL) = (\"countedAmount\" IS NULL) AND (\"closedAt\" IS NULL) = (\"difference\" IS NULL) AND (\"closedAt\" IS NULL) = (\"blindClose\" IS NULL)),\n  CONSTRAINT \"cash_session_closing_key_format_4c8f8081\" CHECK (\"closedAt\" IS NULL OR (\"closingKey\" ~ '^[A-Za-z0-9_-]{16,100}$' AND \"closingHash\" ~ '^[0-9a-f]{64}$' AND \"closedAt\" >= \"openedAt\")),\n  CONSTRAINT \"cash_session_closing_math_b63dcad3\" CHECK (\"closedAt\" IS NULL OR (\"suppliesTotal\" >= 0 AND \"withdrawalsTotal\" >= 0 AND \"countedAmount\" >= 0 AND \"expectedAmount\" >= 0 AND \"expectedAmount\" = \"openingAmount\" + \"suppliesTotal\" - \"withdrawalsTotal\" AND \"difference\" = \"countedAmount\" - \"expectedAmount\")),\n  CONSTRAINT \"cash_session_closing_note_required_e7659162\" CHECK (\"closedAt\" IS NULL OR ((\"difference\" = 0 AND \"blindClose\" = false) OR \"closingNote\" IS NOT NULL)),\n  CONSTRAINT \"cash_session_closing_note_valid_20cd5595\" CHECK (\"closingNote\" IS NULL OR (btrim(\"closingNote\") <> '' AND char_length(\"closingNote\") <= 500)),\n  CONSTRAINT \"cash_session_open_key_format_ac4d6a00\" CHECK (\"openKey\" ~ '^[A-Za-z0-9_-]{16,100}$' AND \"openHash\" ~ '^[0-9a-f]{64}$'),\n  CONSTRAINT \"cash_session_opening_non_negative_94a185dc\" CHECK (\"openingAmount\" >= 0),\n  CONSTRAINT \"cash_session_opening_note_valid_8cda4082\" CHECK (\"openingNote\" IS NULL OR (btrim(\"openingNote\") <> '' AND char_length(\"openingNote\") <= 500))\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"CashSession\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"CashSession\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"CashSession\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "unique.CashMovement.CashMovement_idempotencyKey_key",
+    "label": "Add unique constraint on \"CashMovement\" (idempotencyKey)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "CashMovement_idempotencyKey_key",
+        "table": "CashMovement"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"CashMovement_idempotencyKey_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "CashMovement_idempotencyKey_key",
+          "public",
+          "\"public\".\"CashMovement\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"CashMovement_idempotencyKey_key\" on \"CashMovement\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"CashMovement_idempotencyKey_key\"",
+        "sql": "ALTER TABLE \"public\".\"CashMovement\" ADD CONSTRAINT \"CashMovement_idempotencyKey_key\" UNIQUE (\"idempotencyKey\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"CashMovement_idempotencyKey_key\" exists on (idempotencyKey)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "CashMovement_idempotencyKey_key",
+          "public",
+          "\"public\".\"CashMovement\"",
+          "u",
+          "[\"idempotencyKey\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.CashSession.CashSession_openKey_key",
+    "label": "Add unique constraint on \"CashSession\" (openKey)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "CashSession_openKey_key",
+        "table": "CashSession"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"CashSession_openKey_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "CashSession_openKey_key",
+          "public",
+          "\"public\".\"CashSession\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"CashSession_openKey_key\" on \"CashSession\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"CashSession_openKey_key\"",
+        "sql": "ALTER TABLE \"public\".\"CashSession\" ADD CONSTRAINT \"CashSession_openKey_key\" UNIQUE (\"openKey\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"CashSession_openKey_key\" exists on (openKey)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "CashSession_openKey_key",
+          "public",
+          "\"public\".\"CashSession\"",
+          "u",
+          "[\"openKey\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.CashSession.CashSession_closingKey_key",
+    "label": "Add unique constraint on \"CashSession\" (closingKey)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "CashSession_closingKey_key",
+        "table": "CashSession"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"CashSession_closingKey_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "CashSession_closingKey_key",
+          "public",
+          "\"public\".\"CashSession\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"CashSession_closingKey_key\" on \"CashSession\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"CashSession_closingKey_key\"",
+        "sql": "ALTER TABLE \"public\".\"CashSession\" ADD CONSTRAINT \"CashSession_closingKey_key\" UNIQUE (\"closingKey\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"CashSession_closingKey_key\" exists on (closingKey)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "CashSession_closingKey_key",
+          "public",
+          "\"public\".\"CashSession\"",
+          "u",
+          "[\"closingKey\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.CashMovement.CashMovement_sessionId_createdAt_idx_9c04f880",
+    "label": "Create index \"CashMovement_sessionId_createdAt_idx_9c04f880\" on \"CashMovement\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "CashMovement_sessionId_createdAt_idx_9c04f880",
+        "table": "CashMovement"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"CashMovement_sessionId_createdAt_idx_9c04f880\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"CashMovement_sessionId_createdAt_idx_9c04f880\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"CashMovement_sessionId_createdAt_idx_9c04f880\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"CashMovement_sessionId_createdAt_idx_9c04f880\"",
+        "sql": "CREATE INDEX \"CashMovement_sessionId_createdAt_idx_9c04f880\" ON \"public\".\"CashMovement\" (\"sessionId\", \"createdAt\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"CashMovement_sessionId_createdAt_idx_9c04f880\" exists on \"CashMovement\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"CashMovement_sessionId_createdAt_idx_9c04f880\"",
+          "i",
+          "I",
+          "\"public\".\"CashMovement\"",
+          "btree",
+          "[\"sessionId\",\"createdAt\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.CashMovement.CashMovement_sessionId_idx_29f415d4",
+    "label": "Create index \"CashMovement_sessionId_idx_29f415d4\" on \"CashMovement\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "CashMovement_sessionId_idx_29f415d4",
+        "table": "CashMovement"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"CashMovement_sessionId_idx_29f415d4\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"CashMovement_sessionId_idx_29f415d4\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"CashMovement_sessionId_idx_29f415d4\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"CashMovement_sessionId_idx_29f415d4\"",
+        "sql": "CREATE INDEX \"CashMovement_sessionId_idx_29f415d4\" ON \"public\".\"CashMovement\" (\"sessionId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"CashMovement_sessionId_idx_29f415d4\" exists on \"CashMovement\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"CashMovement_sessionId_idx_29f415d4\"",
+          "i",
+          "I",
+          "\"public\".\"CashMovement\"",
+          "btree",
+          "[\"sessionId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.CashMovement.CashMovement_userId_idx_a489d58a",
+    "label": "Create index \"CashMovement_userId_idx_a489d58a\" on \"CashMovement\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "CashMovement_userId_idx_a489d58a",
+        "table": "CashMovement"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"CashMovement_userId_idx_a489d58a\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"CashMovement_userId_idx_a489d58a\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"CashMovement_userId_idx_a489d58a\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"CashMovement_userId_idx_a489d58a\"",
+        "sql": "CREATE INDEX \"CashMovement_userId_idx_a489d58a\" ON \"public\".\"CashMovement\" (\"userId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"CashMovement_userId_idx_a489d58a\" exists on \"CashMovement\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"CashMovement_userId_idx_a489d58a\"",
+          "i",
+          "I",
+          "\"public\".\"CashMovement\"",
+          "btree",
+          "[\"userId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.CashSession.CashSession_closedById_idx_3fbe6e44",
+    "label": "Create index \"CashSession_closedById_idx_3fbe6e44\" on \"CashSession\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "CashSession_closedById_idx_3fbe6e44",
+        "table": "CashSession"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"CashSession_closedById_idx_3fbe6e44\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"CashSession_closedById_idx_3fbe6e44\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"CashSession_closedById_idx_3fbe6e44\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"CashSession_closedById_idx_3fbe6e44\"",
+        "sql": "CREATE INDEX \"CashSession_closedById_idx_3fbe6e44\" ON \"public\".\"CashSession\" (\"closedById\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"CashSession_closedById_idx_3fbe6e44\" exists on \"CashSession\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"CashSession_closedById_idx_3fbe6e44\"",
+          "i",
+          "I",
+          "\"public\".\"CashSession\"",
+          "btree",
+          "[\"closedById\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.CashSession.CashSession_openedAt_idx_64a04fed",
+    "label": "Create index \"CashSession_openedAt_idx_64a04fed\" on \"CashSession\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "CashSession_openedAt_idx_64a04fed",
+        "table": "CashSession"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"CashSession_openedAt_idx_64a04fed\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"CashSession_openedAt_idx_64a04fed\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"CashSession_openedAt_idx_64a04fed\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"CashSession_openedAt_idx_64a04fed\"",
+        "sql": "CREATE INDEX \"CashSession_openedAt_idx_64a04fed\" ON \"public\".\"CashSession\" (\"openedAt\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"CashSession_openedAt_idx_64a04fed\" exists on \"CashSession\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"CashSession_openedAt_idx_64a04fed\"",
+          "i",
+          "I",
+          "\"public\".\"CashSession\"",
+          "btree",
+          "[\"openedAt\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.CashSession.CashSession_openedById_idx_40bfe2c9",
+    "label": "Create index \"CashSession_openedById_idx_40bfe2c9\" on \"CashSession\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "CashSession_openedById_idx_40bfe2c9",
+        "table": "CashSession"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"CashSession_openedById_idx_40bfe2c9\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"CashSession_openedById_idx_40bfe2c9\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"CashSession_openedById_idx_40bfe2c9\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"CashSession_openedById_idx_40bfe2c9\"",
+        "sql": "CREATE INDEX \"CashSession_openedById_idx_40bfe2c9\" ON \"public\".\"CashSession\" (\"openedById\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"CashSession_openedById_idx_40bfe2c9\" exists on \"CashSession\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"CashSession_openedById_idx_40bfe2c9\"",
+          "i",
+          "I",
+          "\"public\".\"CashSession\"",
+          "btree",
+          "[\"openedById\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.CashSession.cash_session_single_open_39ca486a",
+    "label": "Create index \"cash_session_single_open_39ca486a\" on \"CashSession\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "cash_session_single_open_39ca486a",
+        "table": "CashSession"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"cash_session_single_open_39ca486a\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"cash_session_single_open_39ca486a\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"cash_session_single_open_39ca486a\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"cash_session_single_open_39ca486a\"",
+        "sql": "CREATE UNIQUE INDEX \"cash_session_single_open_39ca486a\" ON \"public\".\"CashSession\" (\"status\") WHERE ((\"status\" = 'OPEN'))",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"cash_session_single_open_39ca486a\" exists on \"CashSession\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NOT NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"cash_session_single_open_39ca486a\"",
+          "i",
+          "I",
+          "\"public\".\"CashSession\"",
+          "btree",
+          "[\"status\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.CashMovement.CashMovement_sessionId_fkey",
+    "label": "Add foreign key \"CashMovement_sessionId_fkey\" on \"CashMovement\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "CashMovement_sessionId_fkey",
+        "table": "CashMovement"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"CashMovement_sessionId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "CashMovement_sessionId_fkey",
+          "public",
+          "\"public\".\"CashMovement\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"CashMovement_sessionId_fkey\" on \"CashMovement\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"CashMovement_sessionId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"CashMovement\"\nADD CONSTRAINT \"CashMovement_sessionId_fkey\"\nFOREIGN KEY (\"sessionId\")\nREFERENCES \"public\".\"CashSession\" (\"id\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"CashMovement_sessionId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "CashMovement_sessionId_fkey",
+          "public",
+          "\"public\".\"CashMovement\"",
+          "f",
+          "[\"sessionId\"]",
+          "\"public\".\"CashSession\"",
+          "[\"id\"]",
+          "r",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.CashMovement.CashMovement_userId_fkey",
+    "label": "Add foreign key \"CashMovement_userId_fkey\" on \"CashMovement\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "CashMovement_userId_fkey",
+        "table": "CashMovement"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"CashMovement_userId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "CashMovement_userId_fkey",
+          "public",
+          "\"public\".\"CashMovement\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"CashMovement_userId_fkey\" on \"CashMovement\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"CashMovement_userId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"CashMovement\"\nADD CONSTRAINT \"CashMovement_userId_fkey\"\nFOREIGN KEY (\"userId\")\nREFERENCES \"public\".\"User\" (\"id\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"CashMovement_userId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "CashMovement_userId_fkey",
+          "public",
+          "\"public\".\"CashMovement\"",
+          "f",
+          "[\"userId\"]",
+          "\"public\".\"User\"",
+          "[\"id\"]",
+          "r",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.CashSession.CashSession_openedById_fkey",
+    "label": "Add foreign key \"CashSession_openedById_fkey\" on \"CashSession\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "CashSession_openedById_fkey",
+        "table": "CashSession"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"CashSession_openedById_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "CashSession_openedById_fkey",
+          "public",
+          "\"public\".\"CashSession\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"CashSession_openedById_fkey\" on \"CashSession\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"CashSession_openedById_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"CashSession\"\nADD CONSTRAINT \"CashSession_openedById_fkey\"\nFOREIGN KEY (\"openedById\")\nREFERENCES \"public\".\"User\" (\"id\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"CashSession_openedById_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "CashSession_openedById_fkey",
+          "public",
+          "\"public\".\"CashSession\"",
+          "f",
+          "[\"openedById\"]",
+          "\"public\".\"User\"",
+          "[\"id\"]",
+          "r",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.CashSession.CashSession_closedById_fkey",
+    "label": "Add foreign key \"CashSession_closedById_fkey\" on \"CashSession\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "CashSession_closedById_fkey",
+        "table": "CashSession"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"CashSession_closedById_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "CashSession_closedById_fkey",
+          "public",
+          "\"public\".\"CashSession\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"CashSession_closedById_fkey\" on \"CashSession\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"CashSession_closedById_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"CashSession\"\nADD CONSTRAINT \"CashSession_closedById_fkey\"\nFOREIGN KEY (\"closedById\")\nREFERENCES \"public\".\"User\" (\"id\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"CashSession_closedById_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "CashSession_closedById_fkey",
+          "public",
+          "\"public\".\"CashSession\"",
+          "f",
+          "[\"closedById\"]",
+          "\"public\".\"User\"",
+          "[\"id\"]",
+          "r",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "grant.CashSession.app",
+    "label": "Grant SELECT, INSERT, UPDATE on CashSession to loja_roupa_app (no DELETE)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "grant SELECT, INSERT, UPDATE on CashSession and its sequence usage; no DELETE",
+        "sql": "DO $grant$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'loja_roupa_app') THEN GRANT SELECT, INSERT, UPDATE ON \"public\".\"CashSession\" TO loja_roupa_app; REVOKE DELETE, TRUNCATE ON \"public\".\"CashSession\" FROM loja_roupa_app; GRANT USAGE ON SEQUENCE \"public\".\"CashSession_id_seq\" TO loja_roupa_app; END IF; END $grant$"
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "grant.CashMovement.app",
+    "label": "Grant SELECT, INSERT on CashMovement to loja_roupa_app (immutable history)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "grant SELECT, INSERT on CashMovement and its sequence usage; no UPDATE/DELETE",
+        "sql": "DO $grant$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'loja_roupa_app') THEN GRANT SELECT, INSERT ON \"public\".\"CashMovement\" TO loja_roupa_app; REVOKE UPDATE, DELETE, TRUNCATE ON \"public\".\"CashMovement\" FROM loja_roupa_app; GRANT USAGE ON SEQUENCE \"public\".\"CashMovement_id_seq\" TO loja_roupa_app; END IF; END $grant$"
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "trigger.CashSession.guard",
+    "label": "Trigger: closed cash sessions are immutable; no deletion",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create function and trigger cash_session_guard",
+        "sql": "CREATE FUNCTION \"public\".\"cash_session_guard\"() RETURNS trigger LANGUAGE plpgsql AS $fn$\nBEGIN\n  IF TG_OP = 'DELETE' THEN\n    RAISE EXCEPTION 'cash sessions are never deleted' USING ERRCODE = '55000', CONSTRAINT = 'cash_session_guard';\n  END IF;\n  IF OLD.\"status\" = 'CLOSED' THEN\n    RAISE EXCEPTION 'closed cash session % is immutable', OLD.\"id\" USING ERRCODE = '55000', CONSTRAINT = 'cash_session_guard';\n  END IF;\n  IF NEW.\"id\" IS DISTINCT FROM OLD.\"id\" OR NEW.\"openingAmount\" IS DISTINCT FROM OLD.\"openingAmount\"\n     OR NEW.\"openingNote\" IS DISTINCT FROM OLD.\"openingNote\" OR NEW.\"openedById\" IS DISTINCT FROM OLD.\"openedById\"\n     OR NEW.\"openedAt\" IS DISTINCT FROM OLD.\"openedAt\" OR NEW.\"openKey\" IS DISTINCT FROM OLD.\"openKey\"\n     OR NEW.\"openHash\" IS DISTINCT FROM OLD.\"openHash\" OR NEW.\"createdAt\" IS DISTINCT FROM OLD.\"createdAt\" THEN\n    RAISE EXCEPTION 'opening data of cash session % is immutable', OLD.\"id\" USING ERRCODE = '55000', CONSTRAINT = 'cash_session_guard';\n  END IF;\n  RETURN NEW;\nEND\n$fn$;\nCREATE TRIGGER \"cash_session_guard\" BEFORE UPDATE OR DELETE ON \"public\".\"CashSession\" FOR EACH ROW EXECUTE FUNCTION \"public\".\"cash_session_guard\"();"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "trigger cash_session_guard exists",
+        "sql": "SELECT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'cash_session_guard' AND NOT tgisinternal) AS \"result\""
+      }
+    ]
+  },
+  {
+    "id": "trigger.CashMovement.guard",
+    "label": "Trigger: cash movements only into open sessions; never updated or deleted",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create function and trigger cash_movement_guard",
+        "sql": "CREATE FUNCTION \"public\".\"cash_movement_guard\"() RETURNS trigger LANGUAGE plpgsql AS $fn$\nBEGIN\n  IF TG_OP <> 'INSERT' THEN\n    RAISE EXCEPTION 'cash movements are immutable' USING ERRCODE = '55000', CONSTRAINT = 'cash_movement_guard';\n  END IF;\n  -- FOR SHARE: a concurrent close waits for this insert (and vice versa).\n  PERFORM 1 FROM \"public\".\"CashSession\" WHERE \"id\" = NEW.\"sessionId\" AND \"status\" = 'OPEN' FOR SHARE;\n  IF NOT FOUND THEN\n    RAISE EXCEPTION 'cash session % is not open', NEW.\"sessionId\" USING ERRCODE = '55000', CONSTRAINT = 'cash_movement_guard';\n  END IF;\n  RETURN NEW;\nEND\n$fn$;\nCREATE TRIGGER \"cash_movement_guard\" BEFORE INSERT OR UPDATE OR DELETE ON \"public\".\"CashMovement\" FOR EACH ROW EXECUTE FUNCTION \"public\".\"cash_movement_guard\"();"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "trigger cash_movement_guard exists",
+        "sql": "SELECT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'cash_movement_guard' AND NOT tgisinternal) AS \"result\""
+      }
+    ]
+  }
+]

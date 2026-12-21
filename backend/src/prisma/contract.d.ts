@@ -23,9 +23,9 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'44156a8a07609f1390ffda24db19844600fbc280919305f7d324586cba281a36'>;
+  StorageHashBase<'0b999e5304fa2ad0fd91115ccd18e2d7956354854fdbd670ead0648d97a0a32d'>;
 export type ExecutionHash =
-  ExecutionHashBase<'5380ac271bbc037c496f7e0376c42590dc5c6d8f8ccfc711faff1bdd2dc7a219'>;
+  ExecutionHashBase<'b981c13fd57eeb1f99971b46443bf65a1e1ab5ca6e8737d4ef9ff8449862700d'>;
 export type ProfileHash =
   ProfileHashBase<'3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2'>;
 
@@ -278,6 +278,15 @@ type ParameterizedOutputTypeFunctions = PgParameterizedOutputTypes;
 type FieldTypeOverrides = {
   readonly public: {
     readonly models: {
+      readonly CashMovement: {
+        readonly type: {
+          readonly output: 'SUPPLY' | 'WITHDRAWAL';
+          readonly input: 'SUPPLY' | 'WITHDRAWAL';
+        };
+      };
+      readonly CashSession: {
+        readonly status: { readonly output: 'OPEN' | 'CLOSED'; readonly input: 'OPEN' | 'CLOSED' };
+      };
       readonly Order: {
         readonly channel: {
           readonly output: 'SITE' | 'WHATSAPP' | 'PDV';
@@ -431,6 +440,15 @@ export type FieldInputTypes = FieldTypesFromDomain<
 >;
 type ColumnTypeOverrides = {
   readonly public: {
+    readonly CashMovement: {
+      readonly type: {
+        readonly output: 'SUPPLY' | 'WITHDRAWAL';
+        readonly input: 'SUPPLY' | 'WITHDRAWAL';
+      };
+    };
+    readonly CashSession: {
+      readonly status: { readonly output: 'OPEN' | 'CLOSED'; readonly input: 'OPEN' | 'CLOSED' };
+    };
     readonly Order: {
       readonly channel: {
         readonly output: 'SITE' | 'WHATSAPP' | 'PDV';
@@ -581,6 +599,47 @@ export type StorageColumnInputTypes = ColumnTypesFromStorage<
 >;
 
 export namespace Models {
+  export type public_CashMovement = {
+    amount: FieldOutputTypes['public']['CashMovement']['amount'];
+    createdAt: FieldOutputTypes['public']['CashMovement']['createdAt'];
+    id: FieldOutputTypes['public']['CashMovement']['id'];
+    idempotencyKey: FieldOutputTypes['public']['CashMovement']['idempotencyKey'];
+    reason: FieldOutputTypes['public']['CashMovement']['reason'];
+    requestHash: FieldOutputTypes['public']['CashMovement']['requestHash'];
+    sessionId: FieldOutputTypes['public']['CashMovement']['sessionId'];
+    type: FieldOutputTypes['public']['CashMovement']['type'];
+    userId: FieldOutputTypes['public']['CashMovement']['userId'];
+    session: public_CashSession;
+    user: public_User;
+    readonly [RelationKeys]?: 'session' | 'user';
+  };
+  export type public_CashSession = {
+    blindClose: FieldOutputTypes['public']['CashSession']['blindClose'];
+    closedAt: FieldOutputTypes['public']['CashSession']['closedAt'];
+    closedById: FieldOutputTypes['public']['CashSession']['closedById'];
+    closingHash: FieldOutputTypes['public']['CashSession']['closingHash'];
+    closingKey: FieldOutputTypes['public']['CashSession']['closingKey'];
+    closingNote: FieldOutputTypes['public']['CashSession']['closingNote'];
+    countedAmount: FieldOutputTypes['public']['CashSession']['countedAmount'];
+    createdAt: FieldOutputTypes['public']['CashSession']['createdAt'];
+    difference: FieldOutputTypes['public']['CashSession']['difference'];
+    expectedAmount: FieldOutputTypes['public']['CashSession']['expectedAmount'];
+    id: FieldOutputTypes['public']['CashSession']['id'];
+    openHash: FieldOutputTypes['public']['CashSession']['openHash'];
+    openKey: FieldOutputTypes['public']['CashSession']['openKey'];
+    openedAt: FieldOutputTypes['public']['CashSession']['openedAt'];
+    openedById: FieldOutputTypes['public']['CashSession']['openedById'];
+    openingAmount: FieldOutputTypes['public']['CashSession']['openingAmount'];
+    openingNote: FieldOutputTypes['public']['CashSession']['openingNote'];
+    status: FieldOutputTypes['public']['CashSession']['status'];
+    suppliesTotal: FieldOutputTypes['public']['CashSession']['suppliesTotal'];
+    updatedAt: FieldOutputTypes['public']['CashSession']['updatedAt'];
+    withdrawalsTotal: FieldOutputTypes['public']['CashSession']['withdrawalsTotal'];
+    closedBy: public_User | null;
+    movements: public_CashMovement[];
+    openedBy: public_User;
+    readonly [RelationKeys]?: 'closedBy' | 'movements' | 'openedBy';
+  };
   export type public_Category = {
     active: FieldOutputTypes['public']['Category']['active'];
     createdAt: FieldOutputTypes['public']['Category']['createdAt'];
@@ -903,6 +962,8 @@ export namespace Models {
 
 export declare const models: {
   public: {
+    CashMovement: Models.public_CashMovement;
+    CashSession: Models.public_CashSession;
     Category: Models.public_Category;
     Customer: Models.public_Customer;
     DeliveryZone: Models.public_DeliveryZone;
@@ -942,6 +1003,328 @@ type ContractBase = Omit<
         readonly kind: 'postgres-schema';
         readonly entries: {
           readonly table: {
+            readonly CashMovement: {
+              columns: {
+                readonly amount: {
+                  readonly dataType: 'pg/numeric';
+                  readonly codecId: 'pg/numeric@1';
+                  readonly nullable: false;
+                  readonly typeParams: { readonly precision: 12; readonly scale: 2 };
+                  readonly many: false;
+                };
+                readonly createdAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'function';
+                    readonly expression: 'autoincrement()';
+                  };
+                  readonly many: false;
+                };
+                readonly idempotencyKey: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly reason: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly requestHash: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly sessionId: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly type: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly userId: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [{ readonly columns: readonly ['idempotencyKey'] }];
+              indexes: readonly [
+                {
+                  readonly name: 'CashMovement_sessionId_createdAt_idx_9c04f880';
+                  readonly prefix: 'CashMovement_sessionId_createdAt_idx';
+                  readonly columns: readonly ['sessionId', 'createdAt'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'CashMovement_sessionId_idx_29f415d4';
+                  readonly prefix: 'CashMovement_sessionId_idx';
+                  readonly columns: readonly ['sessionId'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'CashMovement_userId_idx_a489d58a';
+                  readonly prefix: 'CashMovement_userId_idx';
+                  readonly columns: readonly ['userId'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'CashMovement';
+                    readonly columns: readonly ['sessionId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'CashSession';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'CashMovement';
+                    readonly columns: readonly ['userId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'User';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
+            readonly CashSession: {
+              columns: {
+                readonly blindClose: {
+                  readonly dataType: 'pg/bool';
+                  readonly codecId: 'pg/bool@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly closedAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: true;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly closedById: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly closingHash: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly closingKey: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly closingNote: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly countedAmount: {
+                  readonly dataType: 'pg/numeric';
+                  readonly codecId: 'pg/numeric@1';
+                  readonly nullable: true;
+                  readonly typeParams: { readonly precision: 12; readonly scale: 2 };
+                  readonly many: false;
+                };
+                readonly createdAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly difference: {
+                  readonly dataType: 'pg/numeric';
+                  readonly codecId: 'pg/numeric@1';
+                  readonly nullable: true;
+                  readonly typeParams: { readonly precision: 12; readonly scale: 2 };
+                  readonly many: false;
+                };
+                readonly expectedAmount: {
+                  readonly dataType: 'pg/numeric';
+                  readonly codecId: 'pg/numeric@1';
+                  readonly nullable: true;
+                  readonly typeParams: { readonly precision: 12; readonly scale: 2 };
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'function';
+                    readonly expression: 'autoincrement()';
+                  };
+                  readonly many: false;
+                };
+                readonly openHash: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly openKey: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly openedAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly openedById: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly openingAmount: {
+                  readonly dataType: 'pg/numeric';
+                  readonly codecId: 'pg/numeric@1';
+                  readonly nullable: false;
+                  readonly typeParams: { readonly precision: 12; readonly scale: 2 };
+                  readonly many: false;
+                };
+                readonly openingNote: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly status: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/text@1', 'OPEN'>;
+                  };
+                  readonly many: false;
+                };
+                readonly suppliesTotal: {
+                  readonly dataType: 'pg/numeric';
+                  readonly codecId: 'pg/numeric@1';
+                  readonly nullable: true;
+                  readonly typeParams: { readonly precision: 12; readonly scale: 2 };
+                  readonly many: false;
+                };
+                readonly updatedAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly withdrawalsTotal: {
+                  readonly dataType: 'pg/numeric';
+                  readonly codecId: 'pg/numeric@1';
+                  readonly nullable: true;
+                  readonly typeParams: { readonly precision: 12; readonly scale: 2 };
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [
+                { readonly columns: readonly ['openKey'] },
+                { readonly columns: readonly ['closingKey'] },
+              ];
+              indexes: readonly [
+                {
+                  readonly name: 'CashSession_closedById_idx_3fbe6e44';
+                  readonly prefix: 'CashSession_closedById_idx';
+                  readonly columns: readonly ['closedById'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'CashSession_openedAt_idx_64a04fed';
+                  readonly prefix: 'CashSession_openedAt_idx';
+                  readonly columns: readonly ['openedAt'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'CashSession_openedById_idx_40bfe2c9';
+                  readonly prefix: 'CashSession_openedById_idx';
+                  readonly columns: readonly ['openedById'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'cash_session_single_open_39ca486a';
+                  readonly prefix: 'cash_session_single_open';
+                  readonly columns: readonly ['status'];
+                  readonly where: '("status" = \'OPEN\')';
+                  readonly unique: true;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'CashSession';
+                    readonly columns: readonly ['openedById'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'User';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'CashSession';
+                    readonly columns: readonly ['closedById'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'User';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
             readonly Category: {
               columns: {
                 readonly active: {
@@ -3344,6 +3727,14 @@ type ContractBase = Omit<
             };
           };
           readonly valueSet: {
+            readonly CashMovementType: {
+              readonly kind: 'valueSet';
+              readonly values: readonly ['SUPPLY', 'WITHDRAWAL'];
+            };
+            readonly CashSessionStatus: {
+              readonly kind: 'valueSet';
+              readonly values: readonly ['OPEN', 'CLOSED'];
+            };
             readonly DeliveryFeeStatus: {
               readonly kind: 'valueSet';
               readonly values: readonly [
@@ -3464,6 +3855,14 @@ type ContractBase = Omit<
   readonly target: 'postgres';
   readonly targetFamily: 'sql';
   readonly roots: {
+    readonly CashMovement: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'CashMovement';
+    };
+    readonly CashSession: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'CashSession';
+    };
     readonly Category: { readonly namespace: 'public' & NamespaceId; readonly model: 'Category' };
     readonly Customer: { readonly namespace: 'public' & NamespaceId; readonly model: 'Customer' };
     readonly DeliveryZone: {
@@ -3517,6 +3916,278 @@ type ContractBase = Omit<
     readonly namespaces: {
       readonly public: {
         readonly models: {
+          readonly CashMovement: {
+            readonly fields: {
+              readonly amount: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/numeric@1';
+                  readonly typeParams: { readonly precision: 12; readonly scale: 2 };
+                };
+              };
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly idempotencyKey: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly reason: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly requestHash: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly sessionId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly type: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly userId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+            };
+            readonly relations: {
+              readonly session: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'CashSession';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['sessionId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly user: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['userId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'CashMovement';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly amount: { readonly column: 'amount' };
+                readonly createdAt: { readonly column: 'createdAt' };
+                readonly id: { readonly column: 'id' };
+                readonly idempotencyKey: { readonly column: 'idempotencyKey' };
+                readonly reason: { readonly column: 'reason' };
+                readonly requestHash: { readonly column: 'requestHash' };
+                readonly sessionId: { readonly column: 'sessionId' };
+                readonly type: { readonly column: 'type' };
+                readonly userId: { readonly column: 'userId' };
+              };
+            };
+          };
+          readonly CashSession: {
+            readonly fields: {
+              readonly blindClose: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/bool@1' };
+              };
+              readonly closedAt: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly closedById: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly closingHash: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly closingKey: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly closingNote: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly countedAmount: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/numeric@1';
+                  readonly typeParams: { readonly precision: 12; readonly scale: 2 };
+                };
+              };
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly difference: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/numeric@1';
+                  readonly typeParams: { readonly precision: 12; readonly scale: 2 };
+                };
+              };
+              readonly expectedAmount: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/numeric@1';
+                  readonly typeParams: { readonly precision: 12; readonly scale: 2 };
+                };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly openHash: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly openKey: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly openedAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly openedById: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly openingAmount: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/numeric@1';
+                  readonly typeParams: { readonly precision: 12; readonly scale: 2 };
+                };
+              };
+              readonly openingNote: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly status: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly suppliesTotal: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/numeric@1';
+                  readonly typeParams: { readonly precision: 12; readonly scale: 2 };
+                };
+              };
+              readonly updatedAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly withdrawalsTotal: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/numeric@1';
+                  readonly typeParams: { readonly precision: 12; readonly scale: 2 };
+                };
+              };
+            };
+            readonly relations: {
+              readonly closedBy: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
+                readonly cardinality: 'N:1';
+                readonly nullable: true;
+                readonly on: {
+                  readonly localFields: readonly ['closedById'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly movements: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'CashMovement';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['sessionId'];
+                };
+              };
+              readonly openedBy: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['openedById'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'CashSession';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly blindClose: { readonly column: 'blindClose' };
+                readonly closedAt: { readonly column: 'closedAt' };
+                readonly closedById: { readonly column: 'closedById' };
+                readonly closingHash: { readonly column: 'closingHash' };
+                readonly closingKey: { readonly column: 'closingKey' };
+                readonly closingNote: { readonly column: 'closingNote' };
+                readonly countedAmount: { readonly column: 'countedAmount' };
+                readonly createdAt: { readonly column: 'createdAt' };
+                readonly difference: { readonly column: 'difference' };
+                readonly expectedAmount: { readonly column: 'expectedAmount' };
+                readonly id: { readonly column: 'id' };
+                readonly openHash: { readonly column: 'openHash' };
+                readonly openKey: { readonly column: 'openKey' };
+                readonly openedAt: { readonly column: 'openedAt' };
+                readonly openedById: { readonly column: 'openedById' };
+                readonly openingAmount: { readonly column: 'openingAmount' };
+                readonly openingNote: { readonly column: 'openingNote' };
+                readonly status: { readonly column: 'status' };
+                readonly suppliesTotal: { readonly column: 'suppliesTotal' };
+                readonly updatedAt: { readonly column: 'updatedAt' };
+                readonly withdrawalsTotal: { readonly column: 'withdrawalsTotal' };
+              };
+            };
+          };
           readonly Category: {
             readonly fields: {
               readonly active: {
@@ -5517,6 +6188,20 @@ type ContractBase = Omit<
           };
         };
         readonly enum: {
+          readonly CashMovementType: {
+            readonly codecId: 'pg/text@1';
+            readonly members: readonly [
+              { readonly name: 'SUPPLY'; readonly value: 'SUPPLY' },
+              { readonly name: 'WITHDRAWAL'; readonly value: 'WITHDRAWAL' },
+            ];
+          };
+          readonly CashSessionStatus: {
+            readonly codecId: 'pg/text@1';
+            readonly members: readonly [
+              { readonly name: 'OPEN'; readonly value: 'OPEN' },
+              { readonly name: 'CLOSED'; readonly value: 'CLOSED' },
+            ];
+          };
           readonly DeliveryFeeStatus: {
             readonly codecId: 'pg/text@1';
             readonly members: readonly [
@@ -5683,6 +6368,14 @@ type ContractBase = Omit<
           };
         };
         readonly enumMemberTypes?: {
+          readonly CashMovementType: readonly [
+            { readonly name: 'SUPPLY'; readonly value: 'SUPPLY' },
+            { readonly name: 'WITHDRAWAL'; readonly value: 'WITHDRAWAL' },
+          ];
+          readonly CashSessionStatus: readonly [
+            { readonly name: 'OPEN'; readonly value: 'OPEN' },
+            { readonly name: 'CLOSED'; readonly value: 'CLOSED' },
+          ];
           readonly DeliveryFeeStatus: readonly [
             { readonly name: 'NOT_APPLICABLE'; readonly value: 'NOT_APPLICABLE' },
             { readonly name: 'CALCULATED'; readonly value: 'CALCULATED' },
@@ -5829,6 +6522,23 @@ type ContractBase = Omit<
     readonly executionHash: ExecutionHash;
     readonly mutations: {
       readonly defaults: readonly [
+        {
+          readonly onCreate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly onUpdate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly ref: {
+            readonly entry: 'CashSession';
+            readonly field: 'updatedAt';
+            readonly namespace: 'public';
+          };
+        },
         {
           readonly onCreate: {
             readonly id: 'timestampNow';

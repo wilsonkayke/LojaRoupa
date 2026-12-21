@@ -2,6 +2,7 @@ import {
   Boxes,
   ChartColumn,
   ClipboardList,
+  Landmark,
   LayoutDashboard,
   Package,
   Settings,
@@ -34,6 +35,7 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { label: "Visão geral", icon: LayoutDashboard, href: "/admin" },
       { label: "PDV", icon: ShoppingCart, href: "/admin/pdv" },
+      { label: "Caixa", icon: Landmark, href: "/admin/caixa" },
       { label: "Pedidos", icon: ClipboardList },
     ],
   },

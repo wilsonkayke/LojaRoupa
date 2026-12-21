@@ -78,6 +78,10 @@ const LABELS: Record<string, string> = {
   passwordConfirmation: 'Confirmação da senha',
   version: 'Versão do cadastro',
   confirmRoleChange: 'Confirmação da mudança de perfil',
+  openingAmount: 'Saldo inicial',
+  amount: 'Valor',
+  countedAmount: 'Valor contado',
+  result: 'Resultado',
 };
 
 export const fieldLabel = (property: string) => LABELS[property] ?? property;
