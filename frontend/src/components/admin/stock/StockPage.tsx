@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Boxes, ClipboardCheck, History, Minus, PackagePlus, Plus, Scale, Search, TriangleAlert } from "lucide-react";
+import { Boxes, ClipboardCheck, History, Minus, PackagePlus, Plus, Scale, Search, Timer, TriangleAlert } from "lucide-react";
 import { catalogApi, type Category } from "../../../lib/catalog";
 import { errorMessage } from "../../../lib/errors";
 import { formatBRL } from "../../../lib/money";
@@ -106,6 +106,15 @@ export function StockPage() {
     };
   }, [query, requestKey]);
 
+  // Reservations expire on the server: refresh availability periodically while the page is visible and idle.
+  useEffect(() => {
+    if (dialog) return;
+    const t = setInterval(() => {
+      if (document.visibilityState === "visible") setReloadKey((k) => k + 1);
+    }, 60_000);
+    return () => clearInterval(t);
+  }, [dialog]);
+
   const data = result?.data ?? null;
   const loading = result?.key !== requestKey;
   const loadError = !loading ? (result?.error ?? null) : null;
@@ -149,6 +158,10 @@ export function StockPage() {
               <Link href="/admin/estoque/historico" className="inline-flex h-10 items-center gap-2 rounded-md px-3 text-sm font-medium text-indigo-700 hover:bg-indigo-50">
                 <History className="size-4" aria-hidden />
                 Ver histórico
+              </Link>
+              <Link href="/admin/estoque/reservas" className="inline-flex h-10 items-center gap-2 rounded-md px-3 text-sm font-medium text-indigo-700 hover:bg-indigo-50">
+                <Timer className="size-4" aria-hidden />
+                Reservas
               </Link>
             </>
           )

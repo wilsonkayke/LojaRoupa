@@ -40,3 +40,21 @@ export function stockLevel(available: number, minimum: number): StockLevel {
   if (available <= 0) return "out";
   return available <= minimum ? "low" : "normal";
 }
+
+/**
+ * Remaining time of a reservation for display only (the server decides
+ * validity). serverOffsetMs = server clock − browser clock at fetch time, so
+ * a wrong browser clock does not distort the countdown.
+ */
+export function remainingMs(expiresAt: string, serverOffsetMs: number, nowMs: number): number {
+  return Math.max(0, new Date(expiresAt).getTime() - (nowMs + serverOffsetMs));
+}
+
+/** "29:59", "4:05", "0:00"; hours as "1:02:03". */
+export function formatRemaining(ms: number): string {
+  const total = Math.max(0, Math.floor(ms / 1000));
+  const h = Math.floor(total / 3600);
+  const min = Math.floor((total % 3600) / 60);
+  const s = String(total % 60).padStart(2, "0");
+  return h ? `${h}:${String(min).padStart(2, "0")}:${s}` : `${min}:${s}`;
+}

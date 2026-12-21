@@ -23,6 +23,10 @@ const UNIQUE_MESSAGES: Record<string, { code: string; message: string }> = {
     message: 'Esta combinação de cor e tamanho já existe no produto.',
   },
   Category_name_key: { code: 'CATEGORY_NAME_TAKEN', message: 'Já existe uma categoria com este nome.' },
+  stock_reservation_single_active: {
+    code: 'RESERVATION_ALREADY_ACTIVE',
+    message: 'Este pedido já possui uma reserva ativa para a variação.',
+  },
   stock_movement_single_initial: {
     code: 'INITIAL_STOCK_ALREADY_REGISTERED',
     message: 'O estoque inicial desta variação já foi registrado. Use o módulo de estoque para novas entradas.',

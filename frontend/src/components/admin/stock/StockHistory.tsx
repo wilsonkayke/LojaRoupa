@@ -45,6 +45,7 @@ export function StockHistory() {
     return {
       search: p("busca"),
       variantId: p("variante") ? Number(p("variante")) : undefined,
+      orderId: p("pedido") ? Number(p("pedido")) : undefined,
       type: TYPES.includes(p("tipo") as MovementType) ? (p("tipo") as MovementType) : undefined,
       userId: p("responsavel") ? Number(p("responsavel")) : undefined,
       color: p("cor"),
@@ -111,6 +112,14 @@ export function StockHistory() {
         <div className="mb-3 flex items-center gap-2 text-sm">
           <span className="rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1 text-indigo-800">Variação: {variantLabel ?? `#${query.variantId}`}</span>
           <button type="button" onClick={() => setParam({ variante: null, rotulo: null })} className="inline-flex items-center gap-1 rounded p-1 text-slate-600 hover:bg-slate-100" aria-label="Remover filtro de variação">
+            <X className="size-4" aria-hidden />
+          </button>
+        </div>
+      )}
+      {query.orderId && (
+        <div className="mb-3 flex items-center gap-2 text-sm">
+          <span className="rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1 text-indigo-800">Pedido #{query.orderId}</span>
+          <button type="button" onClick={() => setParam({ pedido: null })} className="inline-flex items-center gap-1 rounded p-1 text-slate-600 hover:bg-slate-100" aria-label="Remover filtro de pedido">
             <X className="size-4" aria-hidden />
           </button>
         </div>

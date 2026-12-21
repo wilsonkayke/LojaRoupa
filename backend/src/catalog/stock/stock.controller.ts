@@ -3,7 +3,7 @@ import type { AuthenticatedUser } from '../../auth/auth.types.js';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator.js';
 import { Roles } from '../../auth/decorators/roles.decorator.js';
 import { CatalogErrorsFilter } from '../shared/catalog-errors.filter.js';
-import { CreateAdjustmentDto, CreateEntryDto, CreateExitDto, ListMovementsQuery, ListStockQuery } from './stock.dto.js';
+import { CreateAdjustmentDto, CreateEntryDto, CreateExitDto, ListMovementsQuery, ListReservationsQuery, ListStockQuery } from './stock.dto.js';
 import { StockOperationsService } from './stock-operations.service.js';
 
 /**
@@ -56,5 +56,18 @@ export class StockController {
   @HttpCode(200)
   adjust(@Body() dto: CreateAdjustmentDto, @CurrentUser() user: AuthenticatedUser) {
     return this.ops.adjust(dto, user);
+  }
+
+  /** Read-only view of reservations. Reservations are created only by order finalization (no endpoint here). */
+  @Roles('OWNER', 'MANAGER')
+  @Get('reservations')
+  reservations(@Query() q: ListReservationsQuery) {
+    return this.ops.listReservations(q);
+  }
+
+  @Roles('OWNER', 'MANAGER')
+  @Get('reservations/summary')
+  reservationSummary() {
+    return this.ops.reservationSummary();
   }
 }

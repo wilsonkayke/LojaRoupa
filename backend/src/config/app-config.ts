@@ -23,6 +23,10 @@ export interface AppConfig {
     /** Per normalized login, whatever the client IP (slows distributed guessing). */
     perAccountGlobal: number;
   };
+  reservationExpiry: {
+    /** Interval of the automatic expiration of overdue stock reservations (0 = disabled). */
+    intervalMs: number;
+  };
 }
 
 export const APP_CONFIG = Symbol('APP_CONFIG');
@@ -51,6 +55,15 @@ function parsePositiveInt(value: string | undefined, fallback: number, name: str
   const n = Number(value);
   if (!Number.isSafeInteger(n) || n <= 0) throw new Error(`${name} must be a positive integer`);
   return n;
+}
+
+/** RESERVATION_EXPIRY_INTERVAL_SECONDS: 30 by default (5–300); 0 disables. Disabled by default in tests. */
+function parseExpiryInterval(value: string | undefined, nodeEnv: string | undefined): number {
+  if (value === undefined || value.trim() === '') return nodeEnv === 'test' ? 0 : 30_000;
+  const n = Number(value.trim());
+  if (n === 0) return 0;
+  if (!Number.isInteger(n) || n < 5 || n > 300) throw new Error('RESERVATION_EXPIRY_INTERVAL_SECONDS must be 0 or an integer between 5 and 300');
+  return n * 1000;
 }
 
 function parseOrigins(value: string | undefined): string[] {
@@ -105,5 +118,6 @@ export function loadAppConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
         'LOGIN_RATE_LIMIT_PER_ACCOUNT_GLOBAL',
       ),
     },
+    reservationExpiry: { intervalMs: parseExpiryInterval(env['RESERVATION_EXPIRY_INTERVAL_SECONDS'], env['NODE_ENV']) },
   };
 }

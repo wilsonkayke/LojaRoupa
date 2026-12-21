@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { lineTotal, newOperationKey, previewAverageCost, stockLevel } from "../src/lib/stock-math.ts";
+import { formatRemaining, lineTotal, newOperationKey, previewAverageCost, remainingMs, stockLevel } from "../src/lib/stock-math.ts";
 
 test("prévia do custo médio igual à regra do servidor", () => {
   assert.equal(previewAverageCost(10, "20.00", 10, "25.00"), "22.50");
@@ -24,4 +24,17 @@ test("chave de operação aceita pelo servidor", () => {
   const k = newOperationKey();
   assert.match(k, /^[A-Za-z0-9_-]{16,100}$/);
   assert.notEqual(k, newOperationKey());
+});
+
+test("tempo restante da reserva usa o relógio do servidor", () => {
+  const expiresAt = "2026-12-21T12:30:00.000Z";
+  const browserNow = Date.parse("2026-12-21T12:00:00.000Z");
+  assert.equal(remainingMs(expiresAt, 0, browserNow), 30 * 60_000);
+  // Browser clock 2 minutes behind the server: 28 minutes remain.
+  assert.equal(remainingMs(expiresAt, 2 * 60_000, browserNow), 28 * 60_000);
+  assert.equal(remainingMs(expiresAt, 0, Date.parse("2026-12-21T13:00:00.000Z")), 0);
+  assert.equal(formatRemaining(30 * 60_000), "30:00");
+  assert.equal(formatRemaining(65_500), "1:05");
+  assert.equal(formatRemaining(3_723_000), "1:02:03");
+  assert.equal(formatRemaining(-5), "0:00");
 });

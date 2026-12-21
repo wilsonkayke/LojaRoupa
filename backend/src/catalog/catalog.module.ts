@@ -5,6 +5,9 @@ import { ProductsController } from './products/products.controller.js';
 import { ProductsRepository } from './products/products.repository.js';
 import { ProductsService } from './products/products.service.js';
 import { CatalogDb, PrismaCatalogDb } from './shared/catalog-db.js';
+import { OrderDraftService } from './stock/order-draft.service.js';
+import { ReservationExpiryJob } from './stock/reservation-expiry.job.js';
+import { ReservationService } from './stock/reservation.service.js';
 import { StockOperationsService } from './stock/stock-operations.service.js';
 import { StockController } from './stock/stock.controller.js';
 import { StockRepository } from './stock/stock.repository.js';
@@ -21,7 +24,11 @@ import { StockService } from './stock/stock.service.js';
     StockService,
     StockRepository,
     StockOperationsService,
+    ReservationService,
+    OrderDraftService,
+    ReservationExpiryJob,
   ],
-  exports: [StockService],
+  // ReservationService / OrderDraftService: internal API for the future checkout and orders module.
+  exports: [StockService, ReservationService, OrderDraftService],
 })
 export class CatalogModule {}

@@ -5,7 +5,8 @@ import type { Tx } from '../../prisma/db-types.js';
 import { CatalogDb } from '../shared/catalog-db.js';
 import { normalizeMoney } from '../shared/money.js';
 import { canSeeCosts } from '../shared/permissions.js';
-import type { CreateAdjustmentDto, CreateEntryDto, CreateExitDto, ListMovementsQuery, ListStockQuery } from './stock.dto.js';
+import { ReservationService } from './reservation.service.js';
+import type { CreateAdjustmentDto, CreateEntryDto, CreateExitDto, ListMovementsQuery, ListReservationsQuery, ListStockQuery } from './stock.dto.js';
 import { StockRepository, type StockVariantRow } from './stock.repository.js';
 import { StockService, type MovementRecord, type StockOutReason } from './stock.service.js';
 
@@ -39,6 +40,7 @@ export class StockOperationsService {
     @Inject(CatalogDb) private readonly db: CatalogDb,
     @Inject(StockService) private readonly stock: StockService,
     @Inject(StockRepository) private readonly repo: StockRepository,
+    @Inject(ReservationService) private readonly reservations: ReservationService,
   ) {}
 
   entry(dto: CreateEntryDto, user: AuthenticatedUser) {
@@ -61,7 +63,8 @@ export class StockOperationsService {
     const note = dto.note?.trim() || null;
     const kind: OperationKind = LOSS_REASONS.has(dto.outReason) ? 'LOSS' : 'MANUAL_OUT';
     return this.run(kind, dto.idempotencyKey, { outReason: dto.outReason, reason, items, note }, { reason, note }, user, async (tx, operationId) => {
-      const locked = await this.stock.lockVariants(tx, items.map((i) => i.variantId));
+      // Overdue reservations of these SKUs not yet processed by the job are expired first (same transaction).
+      const locked = await this.reservations.sweepAndLock(tx, items.map((i) => i.variantId));
       const out: MovementRecord[] = [];
       for (const i of items) {
         out.push(await this.stock.withdraw(tx, locked.get(i.variantId)!, { type: kind as 'LOSS' | 'MANUAL_OUT', quantity: i.quantity, outReason: dto.outReason }, { userId: user.id, reason, note, operationId }));
@@ -76,7 +79,7 @@ export class StockOperationsService {
     if (!reason) throw bad('REASON_REQUIRED', 'Informe o motivo do ajuste.');
     const note = dto.note?.trim() || null;
     return this.run('ADJUSTMENT', dto.idempotencyKey, { reason, items, note }, { reason, note }, user, async (tx, operationId) => {
-      const locked = await this.stock.lockVariants(tx, items.map((i) => i.variantId));
+      const locked = await this.reservations.sweepAndLock(tx, items.map((i) => i.variantId));
       const out: MovementRecord[] = [];
       for (const i of items) {
         const v = locked.get(i.variantId)!;
@@ -114,6 +117,20 @@ export class StockOperationsService {
     return { items: items.map((r) => this.variantView(r, full)), page, pageSize, total, totalPages: Math.max(1, Math.ceil(total / pageSize)) };
   }
 
+  /** Reservations (OWNER/MANAGER). Customer data is not part of the result. */
+  async listReservations(q: ListReservationsQuery) {
+    const page = q.page ?? 1;
+    const pageSize = q.pageSize ?? 25;
+    const { total, items, serverTime } = await this.db.run((tx) =>
+      this.repo.reservations(tx, { orderId: q.orderId, search: q.search, status: q.status, from: q.from, to: q.to, page, pageSize }),
+    );
+    return { items, page, pageSize, total, totalPages: Math.max(1, Math.ceil(total / pageSize)), serverTime };
+  }
+
+  reservationSummary() {
+    return this.db.run((tx) => this.repo.reservationSummary(tx));
+  }
+
   async summary(user: AuthenticatedUser) {
     const s = await this.db.run((tx) => this.repo.summary(tx));
     const commercial = {
@@ -137,6 +154,7 @@ export class StockOperationsService {
         size: q.size,
         type: q.type,
         userId: q.userId,
+        orderId: q.orderId,
         from: q.from,
         to: q.to,
         page,

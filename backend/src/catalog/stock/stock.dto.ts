@@ -222,6 +222,55 @@ export class ListMovementsQuery {
   userId?: number;
 
   @IsOptional()
+  @Type(() => Number)
+  @Min(1)
+  @IsInt()
+  orderId?: number;
+
+  @IsOptional()
+  @IsISO8601()
+  from?: string;
+
+  @IsOptional()
+  @IsISO8601()
+  to?: string;
+
+  @IsOptional()
+  @Type(() => Number)
+  @Max(10_000)
+  @Min(1)
+  @IsInt()
+  page?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @Max(100)
+  @Min(1)
+  @IsInt()
+  pageSize?: number;
+}
+
+export const RESERVATION_STATES = ['ACTIVE', 'CONSUMED', 'RELEASED', 'EXPIRED'] as const;
+
+export class ListReservationsQuery {
+  @IsOptional()
+  @Type(() => Number)
+  @Min(1)
+  @IsInt()
+  orderId?: number;
+
+  /** Product name, SKU or barcode. */
+  @IsOptional()
+  @Transform(trim)
+  @MaxLength(120)
+  @IsString()
+  search?: string;
+
+  @IsOptional()
+  @IsIn(RESERVATION_STATES)
+  status?: (typeof RESERVATION_STATES)[number];
+
+  @IsOptional()
   @IsISO8601()
   from?: string;
 

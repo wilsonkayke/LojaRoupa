@@ -21,13 +21,21 @@ export interface VariantStock {
   reservedStock: number;
   /** Current moving average cost (ProductVariant.costPrice). */
   costPrice: string;
-  /** Id of the last movement of the variant (0 = none): optimistic token for inventory counts. */
+  /**
+   * Id of the last movement that changed the PHYSICAL stock (0 = none):
+   * optimistic token for inventory counts. RESERVE/RELEASE do not change
+   * physical pieces, so they never make a count stale (the count is still
+   * checked against the reserved balance under the row lock).
+   */
   lastMovementId: number;
 }
 
-/** Who/why of a movement. userId always comes from the authenticated session. */
+/**
+ * Who/why of a movement. userId always comes from the authenticated session;
+ * null only for system actions (site reservations, automatic expiration).
+ */
 export interface MovementContext {
-  userId: number;
+  userId: number | null;
   reason: string;
   note?: string | null;
   operationId?: number | null;
@@ -79,9 +87,14 @@ const pieces = (n: number) => `${n} ${n === 1 ? 'peça' : 'peças'}`;
  *
  * All methods run inside the CALLER's transaction (catalog registration,
  * manual stock operations, and later orders/POS), so a failure anywhere rolls
- * everything back. Concurrency: rows are locked with SELECT … FOR UPDATE in
- * ascending id order (deterministic, no deadlocks between multi-SKU
+ * everything back. Concurrency: rows are locked with SELECT … FOR NO KEY UPDATE
+ * in ascending id order (deterministic, no deadlocks between multi-SKU
  * operations); each UPDATE is additionally conditional on the locked balances.
+ * NO KEY UPDATE (not FOR UPDATE): only non-key columns change, and it does not
+ * conflict with the FOR KEY SHARE that FK inserts (OrderItemVariant,
+ * StockMovement, StockReservation) take on the variant. FOR UPDATE would make
+ * two orders sharing a SKU deadlock (each waiting on the other's KEY SHARE).
+ * It still conflicts with itself, so stock operations remain serialized.
  * Balances and costs are always computed here, never taken from the client.
  */
 @Injectable()
@@ -95,12 +108,12 @@ export class StockService {
             'id', v.id, 'productId', p.id, 'productName', p.name, 'productType', p.type,
             'sku', v.sku, 'color', v.color, 'size', v.size,
             'physicalStock', v."physicalStock", 'reservedStock', v."reservedStock", 'costPrice', v."costPrice"::text,
-            'lastMovementId', (SELECT coalesce(max(m.id), 0) FROM "StockMovement" m WHERE m."variantId" = v.id)
+            'lastMovementId', (SELECT coalesce(max(m.id), 0) FROM "StockMovement" m WHERE m."variantId" = v.id AND m.type NOT IN ('RESERVE', 'RELEASE'))
           )::text AS doc
         FROM "ProductVariant" v JOIN "Product" p ON p.id = v."productId"
         WHERE v.id = ANY(string_to_array(${intCsv(ids)}, ',')::int[])
         ORDER BY v.id
-        FOR UPDATE OF v`
+        FOR NO KEY UPDATE OF v`
         .returnsRow({ doc: 'pg/text@1' })
         .build(),
     );
@@ -164,6 +177,41 @@ export class StockService {
     return this.write(tx, v, { type: 'ADJUSTMENT', physicalDelta: delta, reservedDelta: 0, newCost: v.costPrice, unitCost: v.costPrice, outReason: null }, ctx);
   }
 
+  /**
+   * Reserve AVAILABLE pieces for an order (RESERVE, positive): physical stock
+   * unchanged, reserved stock + quantity. Only the reservation service calls it.
+   */
+  async reserve(tx: Tx, v: VariantStock, quantity: number, ctx: MovementContext) {
+    positiveQuantity(quantity, 'A quantidade reservada');
+    const available = v.physicalStock - v.reservedStock;
+    if (quantity > available) {
+      throw new ConflictException({
+        code: 'INSUFFICIENT_AVAILABLE_STOCK',
+        message: `Estoque insuficiente para ${v.productName} ${v.color} / ${v.size} (${v.sku}): ${pieces(available)} disponível(is), ${pieces(quantity)} solicitada(s).`,
+      });
+    }
+    return this.write(tx, v, { type: 'RESERVE', physicalDelta: 0, reservedDelta: quantity, newCost: v.costPrice, unitCost: null, outReason: null }, ctx);
+  }
+
+  /** Release reserved pieces (RELEASE, negative): physical stock unchanged. */
+  async release(tx: Tx, v: VariantStock, quantity: number, ctx: MovementContext) {
+    positiveQuantity(quantity, 'A quantidade liberada');
+    return this.write(tx, v, { type: 'RELEASE', physicalDelta: 0, reservedDelta: -quantity, newCost: v.costPrice, unitCost: null, outReason: null }, ctx);
+  }
+
+  /**
+   * Sale of reserved pieces (SALE, negative): physical AND reserved stock go
+   * down by the quantity in one movement, so nothing is counted twice. The
+   * average cost is kept; the movement records it as the cost of the sale.
+   */
+  async consumeReserved(tx: Tx, v: VariantStock, quantity: number, ctx: MovementContext) {
+    positiveQuantity(quantity, 'A quantidade vendida');
+    if (quantity > v.reservedStock) {
+      throw new ConflictException({ code: 'RESERVATION_MISMATCH', message: `O estoque reservado de ${v.sku} é menor que a reserva do pedido.` });
+    }
+    return this.write(tx, v, { type: 'SALE', physicalDelta: -quantity, reservedDelta: -quantity, newCost: v.costPrice, unitCost: v.costPrice, outReason: null }, ctx);
+  }
+
   /** Catalog initial stock: the cost informed at registration becomes the average. */
   async registerEntry(tx: Tx, entry: StockEntry): Promise<{ physicalStock: number; reservedStock: number }> {
     positiveQuantity(entry.quantity, 'O estoque inicial');
@@ -219,7 +267,7 @@ export class StockService {
               "unitCost", "averageCostBefore", "averageCostAfter", "outReason", reason, note, "variantId", "userId", "operationId", "orderId", "reservationId")
             VALUES (${m.type}, ${quantity}, ${v.physicalStock}, ${physicalAfter}, ${v.reservedStock}, ${reservedAfter},
               ${opt(m.unitCost, 'pg/text@1')}::numeric, ${v.costPrice}::numeric, ${m.newCost}::numeric, ${opt(m.outReason, 'pg/text@1')}::text,
-              ${reason}, ${opt(ctx.note?.trim() || null, 'pg/text@1')}::text, ${v.id}, ${ctx.userId},
+              ${reason}, ${opt(ctx.note?.trim() || null, 'pg/text@1')}::text, ${v.id}, ${opt(ctx.userId, 'pg/int4@1')}::int,
               ${opt(ctx.operationId, 'pg/int4@1')}::int, ${opt(ctx.orderId, 'pg/int4@1')}::int, ${opt(ctx.reservationId, 'pg/int4@1')}::int)
             RETURNING id`
           .returnsRow({ id: 'pg/int4@1' })
@@ -247,7 +295,7 @@ export class StockService {
     v.physicalStock = physicalAfter;
     v.reservedStock = reservedAfter;
     v.costPrice = m.newCost;
-    v.lastMovementId = id;
+    if (m.type !== 'RESERVE' && m.type !== 'RELEASE') v.lastMovementId = id;
     return record;
   }
 }

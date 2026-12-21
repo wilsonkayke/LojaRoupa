@@ -99,6 +99,54 @@ export interface MovementQuery {
   size?: string;
   type?: MovementType;
   userId?: number;
+  orderId?: number;
+  from?: string;
+  to?: string;
+  page?: number;
+  pageSize?: number;
+}
+
+export type ReservationStatus = "ACTIVE" | "CONSUMED" | "RELEASED" | "EXPIRED";
+
+export const RESERVATION_LABEL: Record<ReservationStatus, string> = {
+  ACTIVE: "Ativa",
+  CONSUMED: "Consumida (venda)",
+  RELEASED: "Liberada (cancelamento)",
+  EXPIRED: "Expirada",
+};
+
+export interface StockReservation {
+  id: number;
+  orderId: number;
+  orderStatus: string;
+  channel: "SITE" | "WHATSAPP" | "PDV";
+  status: ReservationStatus;
+  quantity: number;
+  createdAt: string;
+  expiresAt: string;
+  resolvedAt: string | null;
+  /** ACTIVE and past its expiry, not yet processed by the server. */
+  overdue: boolean;
+  /** Seconds left by the database clock (ACTIVE only). */
+  remainingSeconds: number | null;
+  variant: { id: number; sku: string; color: string; size: string };
+  product: { id: number; name: string; imageUrl: string | null };
+}
+
+export interface ReservationSummary {
+  activeReservations: number;
+  activeOrders: number;
+  reservedPieces: number;
+  expiringSoon: number;
+  overdueAwaiting: number;
+  expiredToday: number;
+  expiringSoonMinutes: number;
+}
+
+export interface ReservationQuery {
+  orderId?: number;
+  search?: string;
+  status?: ReservationStatus;
   from?: string;
   to?: string;
   page?: number;
@@ -138,6 +186,9 @@ export const stockApi = {
   variants: (q: StockQuery) => apiFetch<StockPage>(`/stock/variants${query(q)}`),
   options: () => apiFetch<{ colors: string[]; sizes: string[]; users: { id: number; name: string }[] }>("/stock/options"),
   movements: (q: MovementQuery) => apiFetch<{ items: StockMovement[]; page: number; pageSize: number; total: number; totalPages: number }>(`/stock/movements${query(q)}`),
+  reservations: (q: ReservationQuery) =>
+    apiFetch<{ items: StockReservation[]; page: number; pageSize: number; total: number; totalPages: number; serverTime: string }>(`/stock/reservations${query(q)}`),
+  reservationSummary: () => apiFetch<ReservationSummary>("/stock/reservations/summary"),
   entry: (body: { idempotencyKey: string; note?: string; items: { variantId: number; quantity: number; unitCost: string }[] }) =>
     apiFetch<StockOperationResult>("/stock/entries", { method: "POST", body }),
   exit: (body: { idempotencyKey: string; outReason: OutReason; reason: string; note?: string; items: { variantId: number; quantity: number }[] }) =>

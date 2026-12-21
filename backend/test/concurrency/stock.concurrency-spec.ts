@@ -14,6 +14,7 @@ import { contractFromJson } from '@prisma/orm-postgres/static';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { AuthenticatedUser } from '../../src/auth/auth.types';
 import { CatalogDb } from '../../src/catalog/shared/catalog-db';
+import { ReservationService } from '../../src/catalog/stock/reservation.service';
 import { StockOperationsService } from '../../src/catalog/stock/stock-operations.service';
 import { StockRepository } from '../../src/catalog/stock/stock.repository';
 import { StockService } from '../../src/catalog/stock/stock.service';
@@ -61,7 +62,8 @@ const settle = <T>(p: Promise<T>) => p.then((value) => ({ ok: true as const, val
   let user: AuthenticatedUser;
   const stock = new StockService();
   const repo = new StockRepository();
-  const ops = (client: Client, holdMs = 0) => new StockOperationsService(new ClientDb(client, holdMs), stock, repo);
+  const reservations = new ReservationService(stock);
+  const ops = (client: Client, holdMs = 0) => new StockOperationsService(new ClientDb(client, holdMs), stock, repo, reservations);
 
   async function one<T>(client: Client, sql: (tx: Tx) => ReturnType<Tx['raw']['sql']>, row: Record<string, 'pg/int4@1' | 'pg/text@1'>) {
     return client.transaction(async (tx) => (await (tx as unknown as Tx).query(sql(tx as unknown as Tx).returnsRow(row).build()))[0] as T);
