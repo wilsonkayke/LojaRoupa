@@ -2,13 +2,13 @@
 
 export default function Hero() {
   return (
-    <section className="relative min-h-[90vh] overflow-hidden bg-[#111111]">
+    <section className="relative min-h-[100vh] overflow-hidden bg-[#111111]">
 
       {/* Imagem de fundo */}
       <div
         className="absolute inset-0 bg-cover bg-center"
         style={{
-          backgroundImage: "url('/imagens/capa1.png')",
+          backgroundImage: "url('/imagens/capa2.png')",
         }}
       />
 
@@ -21,7 +21,7 @@ export default function Hero() {
 
           <div className="max-w-2xl text-white">
 
-            <p className="mb-4 text-sm font-medium uppercase tracking-[0.35em] text-[#B89B7A]">
+            <p className="mb-4 text-sm font-medium uppercase tracking-[0.35em] text-[#ecd60a]">
               Nova coleção
             </p>
 
@@ -36,7 +36,7 @@ export default function Hero() {
               Descubra nossa nova coleção.
             </p>
 
-            <button className="mt-8 bg-[#B89B7A] px-8 py-4 text-sm font-semibold uppercase tracking-wider text-[#111111] transition duration-300 hover:bg-[#d0b595] rounded-full">
+            <button className="mt-8 bg-[#B89B7A] px-8 py-4 text-sm font-semibold uppercase tracking-wider text-[#111111] transition duration-300 hover:bg-[#e6d32e] rounded-full">
               Comprar agora
             </button>
 
