@@ -12,7 +12,6 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   createPdvOrder,
   createProduct,
-  createUser,
   createVariant,
   db,
   EXPECTED,
