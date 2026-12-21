@@ -10,6 +10,7 @@ const ITEM_LABELS: Record<string, string> = {
   kitComponents: 'Componente',
   categoryIds: 'Categoria',
   items: 'Item',
+  components: 'Componente',
 };
 
 /** "variants.0.costPrice.Preço…" → "Variação 1: Preço…" (Nest prefixes nested messages with their path). */

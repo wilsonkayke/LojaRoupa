@@ -158,6 +158,7 @@ export const EXPECTED_TABLES = [
   'OrderItem',
   'OrderItemVariant',
   'Payment',
+  'PosHeldSale',
   'PrintJob',
   'Product',
   'ProductCategory',

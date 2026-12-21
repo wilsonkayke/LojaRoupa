@@ -4,7 +4,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { LogOut, PanelLeftClose, PanelLeftOpen, Store, X } from "lucide-react";
 import { adminConfig } from "../../config/admin";
-import { isNavActive, NAV_GROUPS, type NavItem } from "./nav";
+import { useAuth } from "./AuthProvider";
+import { isNavActive, navForRole, type NavItem } from "./nav";
 
 interface SidebarProps {
   collapsed: boolean;
@@ -57,6 +58,8 @@ function NavEntry({ item, collapsed, active, onNavigate }: { item: NavItem; coll
 }
 
 export function Sidebar({ collapsed, onToggleCollapsed, mobileOpen, onCloseMobile, onLogout, loggingOut }: SidebarProps) {
+  const { state } = useAuth();
+  const groups = navForRole(state.status === "authenticated" ? state.user.role : undefined);
   const pathname = usePathname();
   // Collapsing applies to desktop only; the mobile drawer always shows labels.
   const narrow = collapsed && !mobileOpen;
@@ -92,7 +95,7 @@ export function Sidebar({ collapsed, onToggleCollapsed, mobileOpen, onCloseMobil
         </div>
 
         <nav className="flex-1 overflow-y-auto px-2 py-3" aria-label="Navegação principal">
-          {NAV_GROUPS.map((group) => (
+          {groups.map((group) => (
             <div key={group.label} className="mb-3">
               {narrow ? (
                 <div className="mx-2 mb-2 border-t border-slate-800" aria-hidden />

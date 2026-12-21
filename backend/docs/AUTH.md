@@ -50,3 +50,37 @@ Os contadores ficam na memória do processo (`ThrottlerStorageService` do `@nest
   `LOGIN_RATE_LIMIT_PER_IP` chaves de conta por janela.
 
 Para escalar horizontalmente, use um storage compartilhado (por exemplo, Redis) no `ThrottlerModule`.
+
+## Gestão de funcionários (`/employees`, somente OWNER)
+- Todas as rotas exigem `OWNER` (`@Roles('OWNER')` no controller). MANAGER e SELLER recebem 403
+  e requisições anônimas recebem 401. A tela `/admin/funcionarios` e o menu só aparecem para o OWNER,
+  mas é a API que garante a regra.
+- Só existem os perfis `MANAGER` e `SELLER` neste módulo. Não é possível criar, promover, rebaixar,
+  desativar nem redefinir a senha de um `OWNER`. As consultas de escrita também filtram
+  `role IN ('MANAGER','SELLER')`, então uma falha na camada de serviço não alcança o proprietário.
+  O cadastro do primeiro proprietário continua sendo feito só por `npm run owner:create`.
+- Ninguém é excluído: desativar (`active = false`) bloqueia o login e preserva os vínculos
+  (vendas, movimentações, reservas, vendas em espera).
+- Senhas: Argon2id (`PasswordService`), com a mesma política do `owner:create` (12–256 caracteres,
+  sem espaços nas pontas). Trafegam só no corpo das requisições, nunca na URL, não são registradas em
+  log e nunca são devolvidas. `passwordHash` nem é lido pelas consultas do módulo.
+- **Sessões:** toda alteração (dados, perfil, ativação, senha) avança `User.updatedAt`, o carimbo
+  de sessão descrito acima. Por isso:
+  - mudar o perfil encerra as sessões antigas, e o novo perfil só vale depois de um novo login;
+  - desativar recusa a próxima requisição, mesmo com um token válido;
+  - reativar não devolve a validade às sessões anteriores;
+  - redefinir a senha encerra todas as sessões;
+  - editar só o nome ou o login também encerra as sessões (efeito colateral já documentado acima).
+- **Concorrência:** `version` (= `updatedAt` em ms) é enviado em cada alteração. Uma escrita com
+  versão antiga é recusada com `409 EMPLOYEE_STALE`, sem sobrescrever nada. Logins duplicados,
+  inclusive em requisições simultâneas, são barrados pelo índice único (`409 LOGIN_TAKEN`).
+
+### Proposta para etapa posterior: troca de senha no primeiro acesso
+Exigir que o funcionário troque a senha no primeiro acesso, ou depois de uma redefinição, precisa de:
+- uma coluna `User.mustChangePassword boolean NOT NULL DEFAULT false`, ou seja, uma migration;
+- a sinalização `true` ao criar ou redefinir a senha;
+- uma rota autenticada `POST /auth/password` (senha atual + nova senha);
+- um guard que, enquanto a flag estiver ativa, só permita `/auth/me`, `/auth/logout` e essa rota;
+- a tela correspondente no painel.
+
+Ficou fora desta etapa para não exigir migration nem mudar o fluxo de login.

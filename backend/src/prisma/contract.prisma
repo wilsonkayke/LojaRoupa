@@ -609,6 +609,88 @@ model Payment {
 }
 
 // -----------------------------------------------------------------------------
+// PDV — vendas em espera
+// -----------------------------------------------------------------------------
+
+enum PosHeldSaleStatus {
+  @@type("pg/text@1")
+  HELD      = "HELD"
+  RESUMING  = "RESUMING"
+  RESUMED   = "RESUMED"
+  DISCARDED = "DISCARDED"
+}
+
+enum PosDiscountType {
+  @@type("pg/text@1")
+  PERCENT = "PERCENT"
+  AMOUNT  = "AMOUNT"
+}
+
+// Atendimento do PDV colocado em espera. NÃO é pedido: não reserva nem baixa
+// estoque, não gera movimentação financeira e não entra na expiração de
+// reservas. items guarda a composição (produto, variação/componentes,
+// quantidade) e o preço unitário vigente ao colocar em espera, usado só para
+// apontar divergências ao recuperar (preços e disponibilidade são sempre
+// recalculados pelo servidor). Sem exclusão física.
+//
+// Recuperação em duas fases (sobrevive a quedas de conexão):
+//   HELD --(resume: operador + resumeKey)--> RESUMING --(confirm)--> RESUMED
+//   RESUMING --(release: quem recuperou ou gerente)--> HELD
+//   HELD --(discard)--> DISCARDED
+// resumeKey é a chave de idempotência gerada pelo cliente: repetir o resume
+// com a mesma chave e o mesmo operador devolve a mesma recuperação; outra
+// chave ou outro operador é recusado. Nada é atribuído automaticamente a
+// outro operador.
+// SERVIÇO: toda transição com a linha travada (FOR UPDATE) e UPDATE condicional.
+model PosHeldSale {
+  id             Int               @id @default(autoincrement())
+  status         PosHeldSaleStatus @default(HELD)
+  // Vendedor responsável pelo atendimento (pode diferir do operador).
+  sellerId       Int
+  seller         User              @relation("PosHeldSaleSeller", fields: [sellerId], references: [id], onDelete: Restrict)
+  // Operador autenticado que colocou a venda em espera.
+  createdById    Int
+  createdBy      User              @relation("PosHeldSaleCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  // Recuperação em andamento/concluída: operador, momento e chave.
+  claimedById    Int?
+  claimedBy      User?             @relation("PosHeldSaleClaimedBy", fields: [claimedById], references: [id], onDelete: Restrict)
+  claimedAt      DateTime?
+  resumeKey      String?           @unique
+  // Última devolução à espera de uma recuperação interrompida (auditoria).
+  lastReleasedById Int?
+  lastReleasedBy   User?           @relation("PosHeldSaleReleasedBy", fields: [lastReleasedById], references: [id], onDelete: Restrict)
+  lastReleasedAt   DateTime?
+  // Conclusão (RESUMED/DISCARDED).
+  resolvedById   Int?
+  resolvedBy     User?             @relation("PosHeldSaleResolvedBy", fields: [resolvedById], references: [id], onDelete: Restrict)
+  resolvedAt     DateTime?
+  customerName   String?
+  customerPhone  String?
+  discountType   PosDiscountType?
+  discountValue  Money?
+  items          String
+  itemCount      Int
+  pieceCount     Int
+  subtotal       Money
+  total          Money
+  +Timestamps
+
+  @@index([status, createdAt])
+  @@index([sellerId])
+  @@index([claimedById])
+  @@check(expression: sql`("status" IN ('RESUMED', 'DISCARDED')) = ("resolvedAt" IS NOT NULL) AND ("resolvedAt" IS NULL) = ("resolvedById" IS NULL)`, name: "pos_held_sale_resolution_pair")
+  @@check(expression: sql`("claimedById" IS NULL) = ("claimedAt" IS NULL) AND ("claimedAt" IS NULL) = ("resumeKey" IS NULL) AND ("status" IN ('RESUMING', 'RESUMED')) = ("claimedById" IS NOT NULL)`, name: "pos_held_sale_claim_consistent")
+  @@check(expression: sql`"status" <> 'RESUMED' OR "resolvedById" = "claimedById"`, name: "pos_held_sale_resumed_by_claimant")
+  @@check(expression: sql`("lastReleasedById" IS NULL) = ("lastReleasedAt" IS NULL)`, name: "pos_held_sale_release_pair")
+  @@check(expression: sql`"resumeKey" IS NULL OR "resumeKey" ~ '^[A-Za-z0-9_-]{16,100}$'`, name: "pos_held_sale_resume_key_format")
+  @@check(expression: sql`("discountType" IS NULL) = ("discountValue" IS NULL) AND ("discountValue" IS NULL OR "discountValue" > 0) AND ("discountType" IS DISTINCT FROM 'PERCENT' OR "discountValue" <= 100)`, name: "pos_held_sale_discount_valid")
+  @@check(expression: sql`"subtotal" >= 0 AND "total" >= 0 AND "total" <= "subtotal"`, name: "pos_held_sale_totals_valid")
+  @@check(expression: sql`"itemCount" > 0 AND "pieceCount" >= "itemCount"`, name: "pos_held_sale_counts_positive")
+  @@check(expression: sql`json_typeof("items"::json) = 'array'`, name: "pos_held_sale_items_array")
+  @@check(expression: sql`("customerName" IS NULL OR (btrim("customerName") <> '' AND char_length("customerName") <= 120)) AND ("customerPhone" IS NULL OR "customerPhone" ~ '^[0-9]{10,13}$')`, name: "pos_held_sale_customer_valid")
+}
+
+// -----------------------------------------------------------------------------
 // Impressão
 // -----------------------------------------------------------------------------
 

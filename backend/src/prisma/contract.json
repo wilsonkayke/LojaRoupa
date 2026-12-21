@@ -36,6 +36,10 @@
       "model": "Payment",
       "namespace": "public"
     },
+    "PosHeldSale": {
+      "model": "PosHeldSale",
+      "namespace": "public"
+    },
     "PrintJob": {
       "model": "PrintJob",
       "namespace": "public"
@@ -250,6 +254,40 @@
               {
                 "name": "REFUNDED",
                 "value": "REFUNDED"
+              }
+            ]
+          },
+          "PosDiscountType": {
+            "codecId": "pg/text@1",
+            "members": [
+              {
+                "name": "PERCENT",
+                "value": "PERCENT"
+              },
+              {
+                "name": "AMOUNT",
+                "value": "AMOUNT"
+              }
+            ]
+          },
+          "PosHeldSaleStatus": {
+            "codecId": "pg/text@1",
+            "members": [
+              {
+                "name": "HELD",
+                "value": "HELD"
+              },
+              {
+                "name": "RESUMING",
+                "value": "RESUMING"
+              },
+              {
+                "name": "RESUMED",
+                "value": "RESUMED"
+              },
+              {
+                "name": "DISCARDED",
+                "value": "DISCARDED"
               }
             ]
           },
@@ -1913,6 +1951,357 @@
               },
               "namespaceId": "public",
               "table": "Payment"
+            }
+          },
+          "PosHeldSale": {
+            "fields": {
+              "claimedAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "claimedById": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "createdAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "createdById": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "customerName": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "customerPhone": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "discountType": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                },
+                "valueSet": {
+                  "entityKind": "enum",
+                  "entityName": "PosDiscountType",
+                  "namespaceId": "public",
+                  "plane": "domain"
+                }
+              },
+              "discountValue": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/numeric@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 12,
+                    "scale": 2
+                  }
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "itemCount": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "items": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "lastReleasedAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "lastReleasedById": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "pieceCount": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "resolvedAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "resolvedById": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "resumeKey": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "sellerId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "status": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                },
+                "valueSet": {
+                  "entityKind": "enum",
+                  "entityName": "PosHeldSaleStatus",
+                  "namespaceId": "public",
+                  "plane": "domain"
+                }
+              },
+              "subtotal": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/numeric@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 12,
+                    "scale": 2
+                  }
+                }
+              },
+              "total": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/numeric@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 12,
+                    "scale": 2
+                  }
+                }
+              },
+              "updatedAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              }
+            },
+            "relations": {
+              "claimedBy": {
+                "cardinality": "N:1",
+                "nullable": true,
+                "on": {
+                  "localFields": [
+                    "claimedById"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "User",
+                  "namespace": "public"
+                }
+              },
+              "createdBy": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "createdById"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "User",
+                  "namespace": "public"
+                }
+              },
+              "lastReleasedBy": {
+                "cardinality": "N:1",
+                "nullable": true,
+                "on": {
+                  "localFields": [
+                    "lastReleasedById"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "User",
+                  "namespace": "public"
+                }
+              },
+              "resolvedBy": {
+                "cardinality": "N:1",
+                "nullable": true,
+                "on": {
+                  "localFields": [
+                    "resolvedById"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "User",
+                  "namespace": "public"
+                }
+              },
+              "seller": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "sellerId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "User",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "claimedAt": {
+                  "column": "claimedAt"
+                },
+                "claimedById": {
+                  "column": "claimedById"
+                },
+                "createdAt": {
+                  "column": "createdAt"
+                },
+                "createdById": {
+                  "column": "createdById"
+                },
+                "customerName": {
+                  "column": "customerName"
+                },
+                "customerPhone": {
+                  "column": "customerPhone"
+                },
+                "discountType": {
+                  "column": "discountType"
+                },
+                "discountValue": {
+                  "column": "discountValue"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "itemCount": {
+                  "column": "itemCount"
+                },
+                "items": {
+                  "column": "items"
+                },
+                "lastReleasedAt": {
+                  "column": "lastReleasedAt"
+                },
+                "lastReleasedById": {
+                  "column": "lastReleasedById"
+                },
+                "pieceCount": {
+                  "column": "pieceCount"
+                },
+                "resolvedAt": {
+                  "column": "resolvedAt"
+                },
+                "resolvedById": {
+                  "column": "resolvedById"
+                },
+                "resumeKey": {
+                  "column": "resumeKey"
+                },
+                "sellerId": {
+                  "column": "sellerId"
+                },
+                "status": {
+                  "column": "status"
+                },
+                "subtotal": {
+                  "column": "subtotal"
+                },
+                "total": {
+                  "column": "total"
+                },
+                "updatedAt": {
+                  "column": "updatedAt"
+                }
+              },
+              "namespaceId": "public",
+              "table": "PosHeldSale"
             }
           },
           "PrintJob": {
@@ -4896,6 +5285,402 @@
                 }
               ]
             },
+            "PosHeldSale": {
+              "checks": [
+                {
+                  "expression": "\"discountType\" IN ('PERCENT', 'AMOUNT')",
+                  "name": "PosHeldSale_discountType_check_16f73533",
+                  "prefix": "PosHeldSale_discountType_check"
+                },
+                {
+                  "expression": "\"status\" IN ('HELD', 'RESUMING', 'RESUMED', 'DISCARDED')",
+                  "name": "PosHeldSale_status_check_36756148",
+                  "prefix": "PosHeldSale_status_check"
+                },
+                {
+                  "expression": "(\"claimedById\" IS NULL) = (\"claimedAt\" IS NULL) AND (\"claimedAt\" IS NULL) = (\"resumeKey\" IS NULL) AND (\"status\" IN ('RESUMING', 'RESUMED')) = (\"claimedById\" IS NOT NULL)",
+                  "name": "pos_held_sale_claim_consistent_26aa34ea",
+                  "prefix": "pos_held_sale_claim_consistent"
+                },
+                {
+                  "expression": "\"itemCount\" > 0 AND \"pieceCount\" >= \"itemCount\"",
+                  "name": "pos_held_sale_counts_positive_a6167f27",
+                  "prefix": "pos_held_sale_counts_positive"
+                },
+                {
+                  "expression": "(\"customerName\" IS NULL OR (btrim(\"customerName\") <> '' AND char_length(\"customerName\") <= 120)) AND (\"customerPhone\" IS NULL OR \"customerPhone\" ~ '^[0-9]{10,13}$')",
+                  "name": "pos_held_sale_customer_valid_43f57b2d",
+                  "prefix": "pos_held_sale_customer_valid"
+                },
+                {
+                  "expression": "(\"discountType\" IS NULL) = (\"discountValue\" IS NULL) AND (\"discountValue\" IS NULL OR \"discountValue\" > 0) AND (\"discountType\" IS DISTINCT FROM 'PERCENT' OR \"discountValue\" <= 100)",
+                  "name": "pos_held_sale_discount_valid_9219e04a",
+                  "prefix": "pos_held_sale_discount_valid"
+                },
+                {
+                  "expression": "json_typeof(\"items\"::json) = 'array'",
+                  "name": "pos_held_sale_items_array_3d92d801",
+                  "prefix": "pos_held_sale_items_array"
+                },
+                {
+                  "expression": "(\"lastReleasedById\" IS NULL) = (\"lastReleasedAt\" IS NULL)",
+                  "name": "pos_held_sale_release_pair_17c95112",
+                  "prefix": "pos_held_sale_release_pair"
+                },
+                {
+                  "expression": "(\"status\" IN ('RESUMED', 'DISCARDED')) = (\"resolvedAt\" IS NOT NULL) AND (\"resolvedAt\" IS NULL) = (\"resolvedById\" IS NULL)",
+                  "name": "pos_held_sale_resolution_pair_84e24fdc",
+                  "prefix": "pos_held_sale_resolution_pair"
+                },
+                {
+                  "expression": "\"resumeKey\" IS NULL OR \"resumeKey\" ~ '^[A-Za-z0-9_-]{16,100}$'",
+                  "name": "pos_held_sale_resume_key_format_a7aff500",
+                  "prefix": "pos_held_sale_resume_key_format"
+                },
+                {
+                  "expression": "\"status\" <> 'RESUMED' OR \"resolvedById\" = \"claimedById\"",
+                  "name": "pos_held_sale_resumed_by_claimant_e6e14252",
+                  "prefix": "pos_held_sale_resumed_by_claimant"
+                },
+                {
+                  "expression": "\"subtotal\" >= 0 AND \"total\" >= 0 AND \"total\" <= \"subtotal\"",
+                  "name": "pos_held_sale_totals_valid_911b5501",
+                  "prefix": "pos_held_sale_totals_valid"
+                }
+              ],
+              "columns": {
+                "claimedAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": true,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "claimedById": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": true
+                },
+                "createdAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "createdById": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                },
+                "customerName": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
+                "customerPhone": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
+                "discountType": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true,
+                  "valueSet": {
+                    "entityKind": "valueSet",
+                    "entityName": "PosDiscountType",
+                    "namespaceId": "public",
+                    "plane": "storage"
+                  }
+                },
+                "discountValue": {
+                  "codecId": "pg/numeric@1",
+                  "dataType": "pg/numeric",
+                  "nullable": true,
+                  "typeParams": {
+                    "precision": 12,
+                    "scale": 2
+                  }
+                },
+                "id": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "default": {
+                    "expression": "autoincrement()",
+                    "kind": "function"
+                  },
+                  "nullable": false
+                },
+                "itemCount": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                },
+                "items": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "lastReleasedAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": true,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "lastReleasedById": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": true
+                },
+                "pieceCount": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                },
+                "resolvedAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": true,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "resolvedById": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": true
+                },
+                "resumeKey": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
+                "sellerId": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                },
+                "status": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "default": {
+                    "kind": "literal",
+                    "value": "HELD"
+                  },
+                  "nullable": false,
+                  "valueSet": {
+                    "entityKind": "valueSet",
+                    "entityName": "PosHeldSaleStatus",
+                    "namespaceId": "public",
+                    "plane": "storage"
+                  }
+                },
+                "subtotal": {
+                  "codecId": "pg/numeric@1",
+                  "dataType": "pg/numeric",
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 12,
+                    "scale": 2
+                  }
+                },
+                "total": {
+                  "codecId": "pg/numeric@1",
+                  "dataType": "pg/numeric",
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 12,
+                    "scale": 2
+                  }
+                },
+                "updatedAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "foreignKeys": [
+                {
+                  "index": {
+                    "name": "PosHeldSale_sellerId_idx_d71255f2"
+                  },
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "sellerId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "PosHeldSale"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "User"
+                  }
+                },
+                {
+                  "index": {
+                    "name": "PosHeldSale_createdById_idx_8bf640ed"
+                  },
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "createdById"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "PosHeldSale"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "User"
+                  }
+                },
+                {
+                  "index": {
+                    "name": "PosHeldSale_claimedById_idx_faa627e3"
+                  },
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "claimedById"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "PosHeldSale"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "User"
+                  }
+                },
+                {
+                  "index": {
+                    "name": "PosHeldSale_lastReleasedById_idx_1c9c7a0d"
+                  },
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "lastReleasedById"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "PosHeldSale"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "User"
+                  }
+                },
+                {
+                  "index": {
+                    "name": "PosHeldSale_resolvedById_idx_fc75edc7"
+                  },
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "resolvedById"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "PosHeldSale"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "User"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "claimedById"
+                  ],
+                  "name": "PosHeldSale_claimedById_idx_faa627e3",
+                  "prefix": "PosHeldSale_claimedById_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "createdById"
+                  ],
+                  "name": "PosHeldSale_createdById_idx_8bf640ed",
+                  "prefix": "PosHeldSale_createdById_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "lastReleasedById"
+                  ],
+                  "name": "PosHeldSale_lastReleasedById_idx_1c9c7a0d",
+                  "prefix": "PosHeldSale_lastReleasedById_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "resolvedById"
+                  ],
+                  "name": "PosHeldSale_resolvedById_idx_fc75edc7",
+                  "prefix": "PosHeldSale_resolvedById_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "sellerId"
+                  ],
+                  "name": "PosHeldSale_sellerId_idx_d71255f2",
+                  "prefix": "PosHeldSale_sellerId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "status",
+                    "createdAt"
+                  ],
+                  "name": "PosHeldSale_status_createdAt_idx_58610442",
+                  "prefix": "PosHeldSale_status_createdAt_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": [
+                {
+                  "columns": [
+                    "resumeKey"
+                  ]
+                }
+              ]
+            },
             "PrintJob": {
               "checks": [
                 {
@@ -6612,6 +7397,22 @@
                 "REFUNDED"
               ]
             },
+            "PosDiscountType": {
+              "kind": "valueSet",
+              "values": [
+                "PERCENT",
+                "AMOUNT"
+              ]
+            },
+            "PosHeldSaleStatus": {
+              "kind": "valueSet",
+              "values": [
+                "HELD",
+                "RESUMING",
+                "RESUMED",
+                "DISCARDED"
+              ]
+            },
             "PrintJobStatus": {
               "kind": "valueSet",
               "values": [
@@ -6692,10 +7493,10 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "7cc899d84457707741ad4121c433e841713ad4edf22a62bbd7af162a00a6e7cc"
+    "storageHash": "44156a8a07609f1390ffda24db19844600fbc280919305f7d324586cba281a36"
   },
   "execution": {
-    "executionHash": "bda271938f7a0fd7da7be5ab32fa85a0589497886d68ee1f0e6be0b043a4f174",
+    "executionHash": "5380ac271bbc037c496f7e0376c42590dc5c6d8f8ccfc711faff1bdd2dc7a219",
     "mutations": {
       "defaults": [
         {
@@ -6799,6 +7600,27 @@
           },
           "ref": {
             "entry": "Payment",
+            "field": "updatedAt",
+            "namespace": "public"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "timestampNow",
+            "kind": "generator",
+            "params": {
+              "precision": 3
+            }
+          },
+          "onUpdate": {
+            "id": "timestampNow",
+            "kind": "generator",
+            "params": {
+              "precision": 3
+            }
+          },
+          "ref": {
+            "entry": "PosHeldSale",
             "field": "updatedAt",
             "namespace": "public"
           }

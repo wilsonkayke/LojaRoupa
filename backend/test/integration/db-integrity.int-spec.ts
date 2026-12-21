@@ -107,10 +107,10 @@ describe('PostgreSQL integrity (loja_roupa)', () => {
         .toArray(),
     );
 
-  it('T02 - existem exatamente as 17 tabelas esperadas no schema public', async (ctx) => {
+  it('T02 - existem exatamente as 18 tabelas esperadas no schema public', async (ctx) => {
     if (!state.allApplied) return ctx.skip(requires(LATEST_MIGRATION));
     const rows = await publicTables();
-    expect(EXPECTED_TABLES).toHaveLength(17);
+    expect(EXPECTED_TABLES).toHaveLength(18);
     expect(rows.map((r) => r.name).sort()).toEqual([...EXPECTED_TABLES].sort());
   });
 

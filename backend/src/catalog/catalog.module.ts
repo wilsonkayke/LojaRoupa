@@ -29,6 +29,7 @@ import { StockService } from './stock/stock.service.js';
     ReservationExpiryJob,
   ],
   // ReservationService / OrderDraftService: internal API for the future checkout and orders module.
-  exports: [StockService, ReservationService, OrderDraftService],
+  // CatalogDb / ProductsRepository: read access for the PDV module.
+  exports: [StockService, ReservationService, OrderDraftService, CatalogDb, ProductsRepository],
 })
 export class CatalogModule {}
