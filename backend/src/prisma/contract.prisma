@@ -103,8 +103,11 @@ enum ReservationStatus {
   EXPIRED  = "EXPIRED"
 }
 
+// INITIAL: entrada de estoque inicial no cadastro (uma por variação).
+// PURCHASE: reposição. ADJUSTMENT: ajuste de inventário.
 enum StockMovementType {
   @@type("pg/text@1")
+  INITIAL     = "INITIAL"
   PURCHASE    = "PURCHASE"
   SALE        = "SALE"
   RETURN      = "RETURN"
@@ -164,9 +167,12 @@ model Product {
   name             String
   description      String?
   salePrice        Money
-  // Somente conjuntos (KIT): preço promocional do conjunto.
+  // Preço promocional opcional (SIMPLE e KIT): > 0 e < salePrice.
   promotionalPrice Money?
+  // active = vendável (PDV inclusive). visibleOnSite = exibido na loja virtual.
+  // Ativo e oculto: exclusivo da loja física. Inativo nunca é vendido nem exibido.
   active           Boolean     @default(true)
+  visibleOnSite    Boolean     @default(false)
   style            String?
   sleeveType       String?
   fabric           String?
@@ -178,16 +184,20 @@ model Product {
   +Timestamps
 
   @@index([type, active])
+  @@index([active, visibleOnSite])
   @@check(expression: sql`"salePrice" >= 0`, name: "product_sale_price_non_negative")
-  @@check(expression: sql`"promotionalPrice" IS NULL OR ("type" = 'KIT' AND "promotionalPrice" >= 0)`, name: "product_promo_price_kit_only")
+  @@check(expression: sql`"promotionalPrice" IS NULL OR ("promotionalPrice" > 0 AND "promotionalPrice" < "salePrice")`, name: "product_promo_price_valid")
+  @@check(expression: sql`btrim("name") <> ''`, name: "product_name_not_blank")
 }
 
-// Produto ↔ categoria (N:N explícito).
+// Produto ↔ categoria (N:N explícito). Sem exclusão física: removedAt marca o
+// vínculo desfeito; re-vincular limpa removedAt.
 model ProductCategory {
   productId  Int
   product    Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
   categoryId Int
   category   Category @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  removedAt  DateTime?
 
   @@id([productId, categoryId])
   @@index([categoryId])
@@ -199,20 +209,31 @@ model ProductImage {
   altText   String?
   position  Int     @default(0)
   isMain    Boolean @default(false)
+  // NULL = imagem geral; preenchida = imagem da cor.
+  // SERVIÇO: deve corresponder a uma cor de variante do produto.
+  color     String?
   productId Int
   product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
   createdAt DateTime @default(now())
+  // Sem exclusão física: imagem retirada. Posição e principal valem só para as não removidas.
+  removedAt DateTime?
 
-  @@unique([productId, position])
-  // No máximo uma imagem principal por produto.
-  @@index([productId], where: sql`("isMain" = true)`, unique: true, name: "product_image_single_main")
+  @@index([productId, position], where: sql`("removedAt" IS NULL)`, unique: true, name: "product_image_active_position")
+  // No máximo uma imagem principal (não removida) por produto.
+  @@index([productId], where: sql`("isMain" = true AND "removedAt" IS NULL)`, unique: true, name: "product_image_single_main")
   @@check(expression: sql`"position" >= 0`, name: "product_image_position_non_negative")
+  @@check(expression: sql`"color" IS NULL OR ("color" = btrim("color") AND "color" <> '')`, name: "product_image_color_normalized")
+  @@check(expression: sql`"removedAt" IS NULL OR "isMain" = false`, name: "product_image_removed_not_main")
 }
 
 // SKU vendável. SERVIÇO: apenas produtos SIMPLE possuem variações.
 model ProductVariant {
   id            Int     @id @default(autoincrement())
+  // SERVIÇO: normalizado (maiúsculas, sem espaços).
   sku           String  @unique
+  // Textual para preservar zeros à esquerda. NULL = sem código; único quando preenchido.
+  barcode       String? @unique
+  // SERVIÇO: cor e tamanho normalizados (espaços e caixa) antes de gravar.
   color         String
   // Textual para aceitar "P", "M", "38", "38/39" etc.
   size          String
@@ -220,6 +241,8 @@ model ProductVariant {
   // Estoque compartilhado entre todos os canais.
   physicalStock Int     @default(0)
   reservedStock Int     @default(0)
+  // Disponível (physical - reserved) <= minimumStock indica estoque baixo.
+  minimumStock  Int     @default(2)
   active        Boolean @default(true)
   productId     Int
   product       Product @relation(fields: [productId], references: [id], onDelete: Restrict)
@@ -232,9 +255,15 @@ model ProductVariant {
   @@check(expression: sql`"physicalStock" >= 0`, name: "variant_physical_non_negative")
   @@check(expression: sql`"reservedStock" >= 0`, name: "variant_reserved_non_negative")
   @@check(expression: sql`"reservedStock" <= "physicalStock"`, name: "variant_reserved_le_physical")
+  @@check(expression: sql`"minimumStock" >= 0`, name: "variant_minimum_stock_non_negative")
+  @@check(expression: sql`"sku" <> '' AND "sku" !~ '\s'`, name: "variant_sku_no_whitespace")
+  @@check(expression: sql`"barcode" IS NULL OR "barcode" ~ '^[0-9A-Z-]{1,64}$'`, name: "variant_barcode_format")
+  @@check(expression: sql`"color" = btrim("color") AND "color" <> '' AND "size" = btrim("size") AND "size" <> ''`, name: "variant_color_size_trimmed")
 }
 
-// Componente de um conjunto. A variação é escolhida independentemente na venda.
+// Componente de um conjunto. A variação (cor/tamanho) de cada componente é
+// escolhida independentemente na venda; o conjunto não tem estoque próprio.
+// Sem exclusão física: removedAt retira o componente (re-adicionar limpa).
 // SERVIÇO: kitProduct deve ser KIT e componentProduct deve ser SIMPLE
 // (impede conjuntos aninhados; o banco só impede auto-referência).
 model KitComponent {
@@ -244,6 +273,7 @@ model KitComponent {
   kitProduct         Product @relation("KitComponents", fields: [kitProductId], references: [id], onDelete: Cascade)
   componentProductId Int
   componentProduct   Product @relation("ComponentOf", fields: [componentProductId], references: [id], onDelete: Restrict)
+  removedAt          DateTime?
 
   @@unique([kitProductId, componentProductId])
   @@index([componentProductId])
@@ -476,7 +506,10 @@ model StockMovement {
   @@index([variantId, createdAt])
   @@index([orderId])
   @@index([userId])
+  // No máximo uma entrada de estoque inicial por variação.
+  @@index([variantId], where: sql`("type" = 'INITIAL')`, unique: true, name: "stock_movement_single_initial")
   @@check(expression: sql`"quantity" <> 0`, name: "stock_movement_quantity_non_zero")
+  @@check(expression: sql`"type" <> 'INITIAL' OR "quantity" > 0`, name: "stock_movement_initial_positive")
   @@check(expression: sql`"physicalStockAfter" >= 0 AND "reservedStockAfter" >= 0 AND "reservedStockAfter" <= "physicalStockAfter"`, name: "stock_movement_balance_valid")
 }
 

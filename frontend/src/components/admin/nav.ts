@@ -37,8 +37,8 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     label: "Catálogo",
     items: [
-      { label: "Produtos", icon: Package },
-      { label: "Categorias", icon: Tags },
+      { label: "Produtos", icon: Package, href: "/admin/produtos" },
+      { label: "Categorias", icon: Tags, href: "/admin/categorias" },
       { label: "Estoque", icon: Boxes },
     ],
   },
@@ -56,3 +56,8 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [{ label: "Configurações", icon: Settings }],
   },
 ];
+
+/** Active for the exact route and for its sub-routes (the dashboard only matches exactly). */
+export function isNavActive(href: string, pathname: string): boolean {
+  return href === pathname || (href !== "/admin" && pathname.startsWith(`${href}/`));
+}

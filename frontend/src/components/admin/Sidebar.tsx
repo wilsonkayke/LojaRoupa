@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { LogOut, PanelLeftClose, PanelLeftOpen, Store, X } from "lucide-react";
 import { adminConfig } from "../../config/admin";
-import { NAV_GROUPS, type NavItem } from "./nav";
+import { isNavActive, NAV_GROUPS, type NavItem } from "./nav";
 
 interface SidebarProps {
   collapsed: boolean;
@@ -102,7 +102,7 @@ export function Sidebar({ collapsed, onToggleCollapsed, mobileOpen, onCloseMobil
               <ul className="space-y-0.5">
                 {group.items.map((item) => (
                   <li key={item.label}>
-                    <NavEntry item={item} collapsed={narrow} active={item.href === pathname} onNavigate={onCloseMobile} />
+                    <NavEntry item={item} collapsed={narrow} active={!!item.href && isNavActive(item.href, pathname)} onNavigate={onCloseMobile} />
                   </li>
                 ))}
                 {group.label === "Sistema" && (

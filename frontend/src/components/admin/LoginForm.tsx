@@ -22,6 +22,8 @@ function messageFor(err: unknown): string {
       case "rate_limited":
         return "Muitas tentativas de acesso. Aguarde alguns minutos e tente novamente.";
       case "validation":
+      case "not_found":
+      case "conflict":
         return "Verifique o login e a senha informados.";
       case "forbidden":
         return "Acesso recusado pela política de segurança do servidor.";

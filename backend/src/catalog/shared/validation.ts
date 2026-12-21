@@ -1,0 +1,78 @@
+/**
+ * class-validator decorators with pt-BR messages for the catalog DTOs. Same
+ * names and signatures as class-validator, so DTOs only change their import.
+ * The path of nested fields (variants.0.…) is translated by CatalogErrorsFilter.
+ */
+import * as cv from 'class-validator';
+import type { ValidationArguments, ValidationOptions } from 'class-validator';
+
+export { IsOptional, ValidateIf, ValidateNested } from 'class-validator';
+
+const LABELS: Record<string, string> = {
+  name: 'Nome',
+  description: 'Descrição',
+  style: 'Estilo',
+  sleeveType: 'Tipo de manga',
+  fabric: 'Tecido',
+  type: 'Tipo do produto',
+  salePrice: 'Preço de venda',
+  promotionalPrice: 'Preço promocional',
+  costPrice: 'Preço de custo',
+  active: 'Situação',
+  visibleOnSite: 'Visibilidade no site',
+  categoryIds: 'Categorias',
+  images: 'Imagens',
+  url: 'Endereço da imagem',
+  altText: 'Texto alternativo',
+  color: 'Cor',
+  size: 'Tamanho',
+  isMain: 'Imagem principal',
+  variants: 'Variações',
+  newVariants: 'Novas variações',
+  variantChanges: 'Alterações de variações',
+  sku: 'SKU',
+  barcode: 'Código de barras',
+  minimumStock: 'Estoque mínimo',
+  initialStock: 'Estoque inicial',
+  kitComponents: 'Componentes do conjunto',
+  componentProductId: 'Produto componente',
+  quantity: 'Quantidade',
+  id: 'Identificador',
+  search: 'Pesquisa',
+  categoryId: 'Categoria',
+  status: 'Situação',
+  availability: 'Disponibilidade',
+  visibility: 'Visibilidade',
+  sort: 'Ordenação',
+  order: 'Direção da ordenação',
+  page: 'Página',
+  pageSize: 'Itens por página',
+};
+
+export const fieldLabel = (property: string) => LABELS[property] ?? property;
+
+type Msg = (label: string, args: ValidationArguments) => string;
+const msg = (fn: Msg) => (args: ValidationArguments) => fn(fieldLabel(args.property), args);
+const withMessage = (fn: Msg, opts?: ValidationOptions): ValidationOptions => ({ message: msg(fn), ...opts });
+
+export const IsString = (opts?: ValidationOptions) => cv.IsString(withMessage((l) => `${l}: informe um texto.`, opts));
+export const IsNotEmpty = (opts?: ValidationOptions) => cv.IsNotEmpty(withMessage((l) => `${l} é obrigatório.`, opts));
+export const IsBoolean = (opts?: ValidationOptions) => cv.IsBoolean(withMessage((l) => `${l}: informe verdadeiro ou falso.`, opts));
+export const IsArray = (opts?: ValidationOptions) => cv.IsArray(withMessage((l) => `${l}: informe uma lista.`, opts));
+export const IsInt = (opts?: ValidationOptions) => cv.IsInt(withMessage((l) => `${l}: informe um número inteiro.`, opts));
+
+export const Min = (min: number, opts?: ValidationOptions) =>
+  cv.Min(
+    min,
+    withMessage((l) => (min === 0 ? `${l} não pode ser negativo.` : `${l} deve ser no mínimo ${min}.`), opts),
+  );
+export const Max = (max: number, opts?: ValidationOptions) =>
+  cv.Max(max, withMessage((l) => `${l} deve ser no máximo ${max.toLocaleString('pt-BR')}.`, opts));
+export const MaxLength = (max: number, opts?: ValidationOptions) =>
+  cv.MaxLength(max, withMessage((l) => `${l} deve ter no máximo ${max} caracteres.`, opts));
+export const ArrayMaxSize = (max: number, opts?: ValidationOptions) =>
+  cv.ArrayMaxSize(max, withMessage((l) => `${l}: no máximo ${max} itens.`, opts));
+export const IsIn = (values: readonly unknown[], opts?: ValidationOptions) =>
+  cv.IsIn(values as unknown[], withMessage((l) => `${l}: valor inválido. Opções: ${values.join(', ')}.`, opts));
+export const Matches = (pattern: RegExp, opts?: ValidationOptions) =>
+  cv.Matches(pattern, withMessage((l) => `${l}: formato inválido.`, opts));

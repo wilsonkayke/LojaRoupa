@@ -4,6 +4,8 @@ import { adminConfig } from "../config/admin";
 export type ApiErrorKind =
   | "unauthorized"
   | "forbidden"
+  | "not_found"
+  | "conflict"
   | "rate_limited"
   | "validation"
   | "server"
@@ -13,9 +15,24 @@ export class ApiError extends Error {
   constructor(
     readonly kind: ApiErrorKind,
     readonly status: number,
+    /** Stable error code sent by the backend (e.g. "SKU_TAKEN"), when present. */
+    readonly code?: string,
+    /** Human-readable messages sent by the backend (already in Portuguese). */
+    readonly messages: string[] = [],
   ) {
     super(`API request failed (${kind}, status ${status})`);
     this.name = "ApiError";
+  }
+}
+
+/** Reads { code, message } from an error body without trusting its shape. */
+async function errorDetails(res: Response): Promise<{ code?: string; messages: string[] }> {
+  try {
+    const body = (await res.json()) as { code?: unknown; message?: unknown };
+    const messages = Array.isArray(body.message) ? body.message.filter((m): m is string => typeof m === "string") : typeof body.message === "string" ? [body.message] : [];
+    return { code: typeof body.code === "string" ? body.code : undefined, messages };
+  } catch {
+    return { messages: [] };
   }
 }
 
@@ -27,6 +44,8 @@ const TIMEOUT_MS = 15_000;
 function kindFromStatus(status: number): ApiErrorKind {
   if (status === 401) return "unauthorized";
   if (status === 403) return "forbidden";
+  if (status === 404) return "not_found";
+  if (status === 409) return "conflict";
   if (status === 429) return "rate_limited";
   if (status >= 400 && status < 500) return "validation";
   return "server";
@@ -64,7 +83,8 @@ export async function apiFetch<T>(path: string, { method = "GET", body, handleUn
     if (kind === "unauthorized" && !handleUnauthorized && typeof window !== "undefined") {
       window.dispatchEvent(new Event(UNAUTHORIZED_EVENT));
     }
-    throw new ApiError(kind, res.status);
+    const details = await errorDetails(res);
+    throw new ApiError(kind, res.status, details.code, details.messages);
   }
   if (res.status === 204) return undefined as T;
   return (await res.json()) as T;

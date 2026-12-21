@@ -342,6 +342,10 @@
             "codecId": "pg/text@1",
             "members": [
               {
+                "name": "INITIAL",
+                "value": "INITIAL"
+              },
+              {
                 "name": "PURCHASE",
                 "value": "PURCHASE"
               },
@@ -696,6 +700,16 @@
                   "codecId": "pg/int4@1",
                   "kind": "scalar"
                 }
+              },
+              "removedAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
               }
             },
             "relations": {
@@ -745,6 +759,9 @@
                 },
                 "quantity": {
                   "column": "quantity"
+                },
+                "removedAt": {
+                  "column": "removedAt"
                 }
               },
               "namespaceId": "public",
@@ -2154,6 +2171,13 @@
                     "precision": 3
                   }
                 }
+              },
+              "visibleOnSite": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/bool@1",
+                  "kind": "scalar"
+                }
               }
             },
             "relations": {
@@ -2270,6 +2294,9 @@
                 },
                 "updatedAt": {
                   "column": "updatedAt"
+                },
+                "visibleOnSite": {
+                  "column": "visibleOnSite"
                 }
               },
               "namespaceId": "public",
@@ -2290,6 +2317,16 @@
                 "type": {
                   "codecId": "pg/int4@1",
                   "kind": "scalar"
+                }
+              },
+              "removedAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
                 }
               }
             },
@@ -2334,6 +2371,9 @@
                 },
                 "productId": {
                   "column": "productId"
+                },
+                "removedAt": {
+                  "column": "removedAt"
                 }
               },
               "namespaceId": "public",
@@ -2343,6 +2383,13 @@
           "ProductImage": {
             "fields": {
               "altText": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "color": {
                 "nullable": true,
                 "type": {
                   "codecId": "pg/text@1",
@@ -2387,6 +2434,16 @@
                   "kind": "scalar"
                 }
               },
+              "removedAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
               "url": {
                 "nullable": false,
                 "type": {
@@ -2418,6 +2475,9 @@
                 "altText": {
                   "column": "altText"
                 },
+                "color": {
+                  "column": "color"
+                },
                 "createdAt": {
                   "column": "createdAt"
                 },
@@ -2433,6 +2493,9 @@
                 "productId": {
                   "column": "productId"
                 },
+                "removedAt": {
+                  "column": "removedAt"
+                },
                 "url": {
                   "column": "url"
                 }
@@ -2447,6 +2510,13 @@
                 "nullable": false,
                 "type": {
                   "codecId": "pg/bool@1",
+                  "kind": "scalar"
+                }
+              },
+              "barcode": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
                   "kind": "scalar"
                 }
               },
@@ -2479,6 +2549,13 @@
                 }
               },
               "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "minimumStock": {
                 "nullable": false,
                 "type": {
                   "codecId": "pg/int4@1",
@@ -2584,6 +2661,9 @@
                 "active": {
                   "column": "active"
                 },
+                "barcode": {
+                  "column": "barcode"
+                },
                 "color": {
                   "column": "color"
                 },
@@ -2595,6 +2675,9 @@
                 },
                 "id": {
                   "column": "id"
+                },
+                "minimumStock": {
+                  "column": "minimumStock"
                 },
                 "physicalStock": {
                   "column": "physicalStock"
@@ -3349,6 +3432,14 @@
                     "value": 1
                   },
                   "nullable": false
+                },
+                "removedAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": true,
+                  "typeParams": {
+                    "precision": 3
+                  }
                 }
               },
               "foreignKeys": [
@@ -4767,9 +4858,14 @@
                   "prefix": "Product_type_check"
                 },
                 {
-                  "expression": "\"promotionalPrice\" IS NULL OR (\"type\" = 'KIT' AND \"promotionalPrice\" >= 0)",
-                  "name": "product_promo_price_kit_only_9658d66d",
-                  "prefix": "product_promo_price_kit_only"
+                  "expression": "btrim(\"name\") <> ''",
+                  "name": "product_name_not_blank_7a98821b",
+                  "prefix": "product_name_not_blank"
+                },
+                {
+                  "expression": "\"promotionalPrice\" IS NULL OR (\"promotionalPrice\" > 0 AND \"promotionalPrice\" < \"salePrice\")",
+                  "name": "product_promo_price_valid_a9590e37",
+                  "prefix": "product_promo_price_valid"
                 },
                 {
                   "expression": "\"salePrice\" >= 0",
@@ -4877,10 +4973,28 @@
                   "typeParams": {
                     "precision": 3
                   }
+                },
+                "visibleOnSite": {
+                  "codecId": "pg/bool@1",
+                  "dataType": "pg/bool",
+                  "default": {
+                    "kind": "literal",
+                    "value": false
+                  },
+                  "nullable": false
                 }
               },
               "foreignKeys": [],
               "indexes": [
+                {
+                  "columns": [
+                    "active",
+                    "visibleOnSite"
+                  ],
+                  "name": "Product_active_visibleOnSite_idx_ff290b66",
+                  "prefix": "Product_active_visibleOnSite_idx",
+                  "unique": false
+                },
                 {
                   "columns": [
                     "type",
@@ -4909,6 +5023,14 @@
                   "codecId": "pg/int4@1",
                   "dataType": "pg/int4",
                   "nullable": false
+                },
+                "removedAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": true,
+                  "typeParams": {
+                    "precision": 3
+                  }
                 }
               },
               "foreignKeys": [
@@ -4982,13 +5104,28 @@
             "ProductImage": {
               "checks": [
                 {
+                  "expression": "\"color\" IS NULL OR (\"color\" = btrim(\"color\") AND \"color\" <> '')",
+                  "name": "product_image_color_normalized_baf4ca63",
+                  "prefix": "product_image_color_normalized"
+                },
+                {
                   "expression": "\"position\" >= 0",
                   "name": "product_image_position_non_negative_f43e8efc",
                   "prefix": "product_image_position_non_negative"
+                },
+                {
+                  "expression": "\"removedAt\" IS NULL OR \"isMain\" = false",
+                  "name": "product_image_removed_not_main_b21a9be0",
+                  "prefix": "product_image_removed_not_main"
                 }
               ],
               "columns": {
                 "altText": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
+                "color": {
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
                   "nullable": true
@@ -5037,6 +5174,14 @@
                   "dataType": "pg/int4",
                   "nullable": false
                 },
+                "removedAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": true,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
                 "url": {
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
@@ -5076,12 +5221,22 @@
                 },
                 {
                   "columns": [
+                    "productId",
+                    "position"
+                  ],
+                  "name": "product_image_active_position_276a9d23",
+                  "prefix": "product_image_active_position",
+                  "unique": true,
+                  "where": "(\"removedAt\" IS NULL)"
+                },
+                {
+                  "columns": [
                     "productId"
                   ],
-                  "name": "product_image_single_main_2d4fdb89",
+                  "name": "product_image_single_main_3bcf97ab",
                   "prefix": "product_image_single_main",
                   "unique": true,
-                  "where": "(\"isMain\" = true)"
+                  "where": "(\"isMain\" = true AND \"removedAt\" IS NULL)"
                 }
               ],
               "primaryKey": {
@@ -5089,21 +5244,29 @@
                   "id"
                 ]
               },
-              "uniques": [
-                {
-                  "columns": [
-                    "productId",
-                    "position"
-                  ]
-                }
-              ]
+              "uniques": []
             },
             "ProductVariant": {
               "checks": [
                 {
+                  "expression": "\"barcode\" IS NULL OR \"barcode\" ~ '^[0-9A-Z-]{1,64}$'",
+                  "name": "variant_barcode_format_628005a7",
+                  "prefix": "variant_barcode_format"
+                },
+                {
+                  "expression": "\"color\" = btrim(\"color\") AND \"color\" <> '' AND \"size\" = btrim(\"size\") AND \"size\" <> ''",
+                  "name": "variant_color_size_trimmed_6125cf12",
+                  "prefix": "variant_color_size_trimmed"
+                },
+                {
                   "expression": "\"costPrice\" >= 0",
                   "name": "variant_cost_non_negative_76e3f7b1",
                   "prefix": "variant_cost_non_negative"
+                },
+                {
+                  "expression": "\"minimumStock\" >= 0",
+                  "name": "variant_minimum_stock_non_negative_99e3bb6c",
+                  "prefix": "variant_minimum_stock_non_negative"
                 },
                 {
                   "expression": "\"physicalStock\" >= 0",
@@ -5119,6 +5282,11 @@
                   "expression": "\"reservedStock\" >= 0",
                   "name": "variant_reserved_non_negative_628b31a7",
                   "prefix": "variant_reserved_non_negative"
+                },
+                {
+                  "expression": "\"sku\" <> '' AND \"sku\" !~ '\\s'",
+                  "name": "variant_sku_no_whitespace_36bfb511",
+                  "prefix": "variant_sku_no_whitespace"
                 }
               ],
               "columns": {
@@ -5130,6 +5298,11 @@
                     "value": true
                   },
                   "nullable": false
+                },
+                "barcode": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
                 },
                 "color": {
                   "codecId": "pg/text@1",
@@ -5163,6 +5336,15 @@
                   "default": {
                     "expression": "autoincrement()",
                     "kind": "function"
+                  },
+                  "nullable": false
+                },
+                "minimumStock": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "default": {
+                    "kind": "literal",
+                    "value": 2
                   },
                   "nullable": false
                 },
@@ -5257,6 +5439,11 @@
                 },
                 {
                   "columns": [
+                    "barcode"
+                  ]
+                },
+                {
+                  "columns": [
                     "productId",
                     "color",
                     "size"
@@ -5267,14 +5454,19 @@
             "StockMovement": {
               "checks": [
                 {
-                  "expression": "\"type\" IN ('PURCHASE', 'SALE', 'RETURN', 'ADJUSTMENT', 'LOSS', 'RESERVE', 'RELEASE')",
-                  "name": "StockMovement_type_check_6ad85c71",
+                  "expression": "\"type\" IN ('INITIAL', 'PURCHASE', 'SALE', 'RETURN', 'ADJUSTMENT', 'LOSS', 'RESERVE', 'RELEASE')",
+                  "name": "StockMovement_type_check_190dbd08",
                   "prefix": "StockMovement_type_check"
                 },
                 {
                   "expression": "\"physicalStockAfter\" >= 0 AND \"reservedStockAfter\" >= 0 AND \"reservedStockAfter\" <= \"physicalStockAfter\"",
                   "name": "stock_movement_balance_valid_db7d3470",
                   "prefix": "stock_movement_balance_valid"
+                },
+                {
+                  "expression": "\"type\" <> 'INITIAL' OR \"quantity\" > 0",
+                  "name": "stock_movement_initial_positive_83ec9680",
+                  "prefix": "stock_movement_initial_positive"
                 },
                 {
                   "expression": "\"quantity\" <> 0",
@@ -5479,6 +5671,15 @@
                   "name": "StockMovement_variantId_idx_e16bb45d",
                   "prefix": "StockMovement_variantId_idx",
                   "unique": false
+                },
+                {
+                  "columns": [
+                    "variantId"
+                  ],
+                  "name": "stock_movement_single_initial_5a060f0f",
+                  "prefix": "stock_movement_single_initial",
+                  "unique": true,
+                  "where": "(\"type\" = 'INITIAL')"
                 }
               ],
               "primaryKey": {
@@ -5891,6 +6092,7 @@
             "StockMovementType": {
               "kind": "valueSet",
               "values": [
+                "INITIAL",
                 "PURCHASE",
                 "SALE",
                 "RETURN",
@@ -5914,7 +6116,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "d54e673f8bb63980fccf403bae3da8cb51d322857c635309155e85efc6e3c1c7"
+    "storageHash": "7efdcaa849b0c1054a9063956663af5c0440cc7b791ab7850dae9981346b48c8"
   },
   "execution": {
     "executionHash": "bda271938f7a0fd7da7be5ab32fa85a0589497886d68ee1f0e6be0b043a4f174",
