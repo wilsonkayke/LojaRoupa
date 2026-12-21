@@ -198,7 +198,7 @@ export function CategoriesPage() {
   );
 }
 
-function CategoryForm({ category, onClose, onSaved }: { category: Category | null; onClose: () => void; onSaved: (c: Category, created: boolean) => void }) {
+export function CategoryForm({ category, onClose, onSaved }: { category: Category | null; onClose: () => void; onSaved: (c: Category, created: boolean) => void }) {
   const [name, setName] = useState(category?.name ?? "");
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);

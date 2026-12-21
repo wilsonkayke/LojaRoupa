@@ -5,14 +5,38 @@ import { Plus, Wand2, X } from "lucide-react";
 import { Button } from "../ui/Button";
 import { Switch } from "../ui/Fields";
 import { Badge } from "../ui/Misc";
-import { cellKey, isInt, newCell, normalizeColor, normalizeSize, presentCells, SIZE_PRESETS, type GridCell, type GridState } from "./grid";
+import { formatBRL, parseMoneyInput } from "../../../lib/money";
+import { formatPct, fromCents, margin, toCents } from "../../../lib/pricing";
+import {
+  addColors,
+  addSizes,
+  cellKey,
+  COLOR_PRESETS,
+  hasColor,
+  hasSize,
+  isInt,
+  newCell,
+  normalizeColor,
+  normalizeSize,
+  presentCells,
+  SIZE_GROUPS,
+  swatchOf,
+  type CellDefaults,
+  type GridCell,
+  type GridState,
+} from "./grid";
 
 interface Props {
   mode: "create" | "edit";
   grid: GridState;
   onChange: (grid: GridState) => void;
-  defaults: { costPrice: string; minimumStock: string };
+  defaults: CellDefaults;
   errors: Record<string, string>;
+}
+
+function Swatch({ color, className = "size-3.5" }: { color: string | null; className?: string }) {
+  if (!color) return null;
+  return <span aria-hidden className={`inline-block shrink-0 rounded-full border border-slate-300 ${className}`} style={{ backgroundColor: color }} />;
 }
 
 const cellInput =
@@ -34,7 +58,7 @@ export function VariantGrid({ mode, grid, onChange, defaults, errors }: Props) {
   function addColor() {
     const color = normalizeColor(colorText);
     if (!color) return;
-    if (grid.colors.some((c) => c.toLocaleLowerCase("pt-BR") === color.toLocaleLowerCase("pt-BR"))) {
+    if (hasColor(grid, color)) {
       setLocalError(`A cor "${color}" já está na grade.`);
       return;
     }
@@ -42,10 +66,8 @@ export function VariantGrid({ mode, grid, onChange, defaults, errors }: Props) {
       setLocalError("O nome da cor deve ter até 40 caracteres.");
       return;
     }
-    // A new color starts with every current size, which is the common case.
-    const cells = { ...grid.cells };
-    for (const size of grid.sizes) cells[cellKey(color, size)] = newCell(defaults);
-    onChange({ ...grid, colors: [...grid.colors, color], cells });
+    // A new color starts with every current size; filled quantities are kept.
+    onChange(addColors(grid, [color], defaults));
     setColorText("");
     setLocalError(null);
   }
@@ -53,7 +75,7 @@ export function VariantGrid({ mode, grid, onChange, defaults, errors }: Props) {
   function addSize(raw: string) {
     const size = normalizeSize(raw);
     if (!size) return;
-    if (grid.sizes.includes(size)) {
+    if (hasSize(grid, size)) {
       setLocalError(`O tamanho "${size}" já está na grade.`);
       return;
     }
@@ -61,9 +83,7 @@ export function VariantGrid({ mode, grid, onChange, defaults, errors }: Props) {
       setLocalError("O tamanho deve ter até 20 caracteres.");
       return;
     }
-    const cells = { ...grid.cells };
-    for (const color of grid.colors) cells[cellKey(color, size)] = newCell(defaults);
-    onChange({ ...grid, sizes: [...grid.sizes, size], cells });
+    onChange(addSizes(grid, [size], defaults));
     setSizeText("");
     setLocalError(null);
   }
@@ -128,7 +148,7 @@ export function VariantGrid({ mode, grid, onChange, defaults, errors }: Props) {
                   addColor();
                 }
               }}
-              placeholder="Ex.: Preta, Azul Marinho"
+              placeholder="Outra cor ou bicolor: Vinho, Preto-Branco"
               maxLength={40}
               className="h-10 min-w-0 flex-1 rounded-md border border-slate-300 bg-white px-3 text-sm focus:border-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-600/20"
             />
@@ -153,7 +173,7 @@ export function VariantGrid({ mode, grid, onChange, defaults, errors }: Props) {
                   addSize(sizeText);
                 }
               }}
-              placeholder="Ex.: M, 38, 38/39"
+              placeholder="Outro tamanho: 48, 38/39, Infantil 4"
               maxLength={20}
               className="h-10 min-w-0 flex-1 rounded-md border border-slate-300 bg-white px-3 text-sm focus:border-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-600/20"
             />
@@ -164,19 +184,57 @@ export function VariantGrid({ mode, grid, onChange, defaults, errors }: Props) {
           </div>
         </div>
       </div>
-      <div className="flex flex-wrap items-center gap-1.5" aria-label="Tamanhos sugeridos">
-        <span className="mr-1 text-xs text-slate-500">Sugestões:</span>
-        {SIZE_PRESETS.flat().map((s) => (
-          <button
-            key={s}
-            type="button"
-            onClick={() => addSize(s)}
-            disabled={grid.sizes.includes(s)}
-            className="rounded border border-slate-300 bg-white px-2 py-0.5 text-xs font-medium text-slate-700 hover:border-indigo-400 hover:text-indigo-700 disabled:cursor-default disabled:border-slate-200 disabled:text-slate-300"
-          >
-            {s}
-          </button>
-        ))}
+      <div className="space-y-2 rounded-md border border-slate-200 bg-slate-50/60 p-3">
+        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Cores sugeridas">
+          <span className="w-16 shrink-0 text-xs font-medium text-slate-500">Cores</span>
+          {COLOR_PRESETS.map((p) => {
+            const added = hasColor(grid, p.name);
+            return (
+              <button
+                key={p.name}
+                type="button"
+                onClick={() => onChange(addColors(grid, [p.name], defaults))}
+                disabled={added}
+                aria-pressed={added}
+                className="inline-flex h-7 items-center gap-1.5 rounded-full border border-slate-300 bg-white px-2.5 text-xs font-medium text-slate-700 hover:border-indigo-400 hover:text-indigo-700 focus-visible:outline-2 focus-visible:outline-indigo-600 disabled:cursor-default disabled:border-indigo-200 disabled:bg-indigo-50 disabled:text-indigo-700"
+              >
+                <Swatch color={p.swatch} className="size-3" />
+                {p.name}
+              </button>
+            );
+          })}
+        </div>
+        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Tamanhos sugeridos">
+          <span className="w-16 shrink-0 text-xs font-medium text-slate-500">Tamanhos</span>
+          {SIZE_GROUPS.map((g) => {
+            const missing = g.sizes.filter((s) => !hasSize(grid, s));
+            return (
+              <button
+                key={g.label}
+                type="button"
+                onClick={() => onChange(addSizes(grid, g.sizes, defaults))}
+                disabled={!missing.length}
+                title={`Adiciona ${g.sizes.join(", ")}`}
+                className="inline-flex h-7 items-center gap-1 rounded-md border border-indigo-200 bg-white px-2.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-50 focus-visible:outline-2 focus-visible:outline-indigo-600 disabled:cursor-default disabled:border-slate-200 disabled:text-slate-400"
+              >
+                <Plus className="size-3" aria-hidden />
+                {g.label}
+              </button>
+            );
+          })}
+          <span className="mx-1 h-4 w-px bg-slate-300" aria-hidden />
+          {SIZE_GROUPS.flatMap((g) => g.sizes).map((s) => (
+            <button
+              key={s}
+              type="button"
+              onClick={() => addSize(s)}
+              disabled={hasSize(grid, s)}
+              className="h-7 min-w-8 rounded border border-slate-300 bg-white px-1.5 text-xs font-medium text-slate-700 hover:border-indigo-400 hover:text-indigo-700 focus-visible:outline-2 focus-visible:outline-indigo-600 disabled:cursor-default disabled:border-slate-200 disabled:text-slate-300"
+            >
+              {s === "ÚNICO" ? "Único" : s}
+            </button>
+          ))}
+        </div>
       </div>
       {localError && (
         <p role="alert" className="text-xs text-red-600">
@@ -226,7 +284,8 @@ export function VariantGrid({ mode, grid, onChange, defaults, errors }: Props) {
                 {grid.colors.map((color) => (
                   <tr key={color} className="border-t border-slate-100">
                     <th scope="row" className="sticky left-0 z-10 bg-white px-3 py-1.5 text-left font-medium text-slate-800">
-                      <span className="inline-flex items-center gap-1">
+                      <span className="inline-flex items-center gap-1.5">
+                        <Swatch color={swatchOf(color)} />
                         {color}
                         {!lockedColor(color) && (
                           <button type="button" onClick={() => removeColor(color)} className="rounded p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700" aria-label={`Remover cor ${color}`}>
@@ -351,13 +410,15 @@ export function VariantDetails({
   grid,
   onChange,
   errors,
+  priceCents,
 }: {
   mode: "create" | "edit";
   grid: GridState;
   onChange: (grid: GridState) => void;
   errors: Record<string, string>;
+  /** Effective unit price, for the per-variant margin column. */
+  priceCents: bigint | null;
 }) {
-  const [bulkCost, setBulkCost] = useState("");
   const [bulkMin, setBulkMin] = useState("");
   const rows = presentCells(grid);
   if (!rows.length) return null;
@@ -377,15 +438,6 @@ export function VariantDetails({
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-end gap-3 rounded-md border border-slate-200 bg-slate-50 p-3">
-        <div className="w-40">
-          <label htmlFor="bulk-cost" className="mb-1 block text-xs font-medium text-slate-600">
-            Custo padrão (R$)
-          </label>
-          <input id="bulk-cost" inputMode="decimal" value={bulkCost} onChange={(e) => setBulkCost(e.target.value)} placeholder="0,00" className={input} />
-        </div>
-        <Button variant="secondary" className="h-8 text-xs" disabled={!bulkCost.trim()} onClick={() => applyAll({ costPrice: bulkCost.trim() })}>
-          Aplicar custo a todas
-        </Button>
         <div className="w-36">
           <label htmlFor="bulk-min" className="mb-1 block text-xs font-medium text-slate-600">
             Estoque mínimo padrão
@@ -395,9 +447,10 @@ export function VariantDetails({
         <Button variant="secondary" className="h-8 text-xs" disabled={!bulkMin.trim()} onClick={() => applyAll({ minimumStock: bulkMin.trim() })}>
           Aplicar mínimo a todas
         </Button>
+        <p className="basis-full text-xs text-slate-500 sm:ml-auto sm:basis-auto">O custo padrão fica em Preços e custos; aqui ficam os custos individuais.</p>
       </div>
       <div className="overflow-x-auto rounded-md border border-slate-200">
-        <table className="w-full min-w-[760px] text-sm">
+        <table className="w-full min-w-[860px] text-sm">
           <thead>
             <tr className="bg-slate-50 text-left text-xs font-medium uppercase tracking-wide text-slate-500">
               <th className="px-3 py-2">Variação</th>
@@ -405,6 +458,7 @@ export function VariantDetails({
               <th className="px-2 py-2">Código de barras</th>
               <th className="w-32 px-2 py-2">Custo (R$)</th>
               <th className="w-28 px-2 py-2">Estoque mín.</th>
+              <th className="w-32 px-2 py-2">Margem</th>
               {mode === "edit" && <th className="w-24 px-3 py-2">Ativa</th>}
             </tr>
           </thead>
@@ -468,6 +522,9 @@ export function VariantDetails({
                       className={`${input} tabular-nums ${errors[`${key}:min`] ? "border-red-500" : ""}`}
                     />
                   </td>
+                  <td className="whitespace-nowrap px-2 py-1.5 text-xs tabular-nums">
+                    <VariantMargin priceCents={priceCents} cost={cell.costPrice} />
+                  </td>
                   {mode === "edit" && (
                     <td className="px-3 py-1.5">
                       {cell.variantId ? <Switch label={cell.active ? "Sim" : "Não"} checked={cell.active} onChange={(v) => patch(color, size, { active: v })} /> : "—"}
@@ -480,5 +537,17 @@ export function VariantDetails({
         </table>
       </div>
     </div>
+  );
+}
+
+function VariantMargin({ priceCents, cost }: { priceCents: bigint | null; cost: string }) {
+  const c = toCents(parseMoneyInput(cost));
+  if (priceCents === null || c === null) return <span className="text-slate-400">—</span>;
+  const m = margin(priceCents, c);
+  const tone = m.status === "loss" ? "font-semibold text-red-700" : m.status === "break_even" ? "font-medium text-amber-700" : "text-slate-700";
+  return (
+    <span className={tone} title={`Lucro bruto unitário: ${formatBRL(fromCents(m.profitCents))}`}>
+      {formatPct(m.marginPct)}
+    </span>
   );
 }
