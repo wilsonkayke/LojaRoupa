@@ -1,0 +1,1157 @@
+[
+  {
+    "id": "dropConstraint.ProductImage.ProductImage_productId_position_key",
+    "label": "Drop constraint \"ProductImage_productId_position_key\" on \"ProductImage\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "ProductImage_productId_position_key",
+        "table": "ProductImage"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"ProductImage_productId_position_key\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "ProductImage_productId_position_key",
+          "public",
+          "\"public\".\"ProductImage\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "constraint \"ProductImage_productId_position_key\" on \"ProductImage\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop constraint \"ProductImage_productId_position_key\"",
+        "sql": "ALTER TABLE \"public\".\"ProductImage\" DROP CONSTRAINT \"ProductImage_productId_position_key\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"ProductImage_productId_position_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "ProductImage_productId_position_key",
+          "public",
+          "\"public\".\"ProductImage\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"ProductImage_productId_position_key\" on \"ProductImage\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "dropCheckConstraint.Product.product_promo_price_kit_only_9658d66d",
+    "label": "Drop check constraint \"product_promo_price_kit_only_9658d66d\" on \"Product\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "product_promo_price_kit_only_9658d66d",
+        "table": "Product"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"product_promo_price_kit_only_9658d66d\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "product_promo_price_kit_only_9658d66d",
+          "public",
+          "\"public\".\"Product\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "constraint \"product_promo_price_kit_only_9658d66d\" on \"Product\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop check constraint \"product_promo_price_kit_only_9658d66d\"",
+        "sql": "ALTER TABLE \"public\".\"Product\" DROP CONSTRAINT \"product_promo_price_kit_only_9658d66d\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"product_promo_price_kit_only_9658d66d\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "product_promo_price_kit_only_9658d66d",
+          "public",
+          "\"public\".\"Product\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"product_promo_price_kit_only_9658d66d\" on \"Product\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "dropIndex.ProductImage.product_image_single_main_2d4fdb89",
+    "label": "Drop index \"product_image_single_main_2d4fdb89\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "product_image_single_main_2d4fdb89",
+        "table": "ProductImage"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"product_image_single_main_2d4fdb89\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"product_image_single_main_2d4fdb89\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "index \"product_image_single_main_2d4fdb89\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop index \"product_image_single_main_2d4fdb89\"",
+        "sql": "DROP INDEX \"public\".\"product_image_single_main_2d4fdb89\"",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"product_image_single_main_2d4fdb89\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"product_image_single_main_2d4fdb89\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"product_image_single_main_2d4fdb89\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "column.public.KitComponent.removedAt",
+    "label": "Add column \"removedAt\" to \"KitComponent\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "removedAt",
+        "table": "KitComponent"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"removedAt\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "KitComponent",
+          "removedAt"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"removedAt\" on \"KitComponent\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"removedAt\"",
+        "sql": "ALTER TABLE \"public\".\"KitComponent\" ADD COLUMN \"removedAt\" timestamptz(3)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"removedAt\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "KitComponent",
+          "removedAt"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"removedAt\" on \"KitComponent\""
+        }
+      },
+      {
+        "description": "verify column \"removedAt\" has type \"timestamp(3) with time zone\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "KitComponent",
+          "removedAt",
+          "timestamp(3) with time zone"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.Product.visibleOnSite",
+    "label": "Add column \"visibleOnSite\" to \"Product\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "visibleOnSite",
+        "table": "Product"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"visibleOnSite\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Product",
+          "visibleOnSite"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"visibleOnSite\" on \"Product\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"visibleOnSite\"",
+        "sql": "ALTER TABLE \"public\".\"Product\" ADD COLUMN \"visibleOnSite\" bool DEFAULT false NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"visibleOnSite\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Product",
+          "visibleOnSite"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"visibleOnSite\" on \"Product\""
+        }
+      },
+      {
+        "description": "verify column \"visibleOnSite\" has type \"boolean\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "Product",
+          "visibleOnSite",
+          "boolean"
+        ]
+      },
+      {
+        "description": "verify column \"visibleOnSite\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "Product",
+          "visibleOnSite",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.ProductCategory.removedAt",
+    "label": "Add column \"removedAt\" to \"ProductCategory\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "removedAt",
+        "table": "ProductCategory"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"removedAt\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "ProductCategory",
+          "removedAt"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"removedAt\" on \"ProductCategory\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"removedAt\"",
+        "sql": "ALTER TABLE \"public\".\"ProductCategory\" ADD COLUMN \"removedAt\" timestamptz(3)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"removedAt\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "ProductCategory",
+          "removedAt"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"removedAt\" on \"ProductCategory\""
+        }
+      },
+      {
+        "description": "verify column \"removedAt\" has type \"timestamp(3) with time zone\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "ProductCategory",
+          "removedAt",
+          "timestamp(3) with time zone"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.ProductImage.color",
+    "label": "Add column \"color\" to \"ProductImage\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "color",
+        "table": "ProductImage"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"color\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "ProductImage",
+          "color"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"color\" on \"ProductImage\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"color\"",
+        "sql": "ALTER TABLE \"public\".\"ProductImage\" ADD COLUMN \"color\" text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"color\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "ProductImage",
+          "color"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"color\" on \"ProductImage\""
+        }
+      },
+      {
+        "description": "verify column \"color\" has type \"text\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "ProductImage",
+          "color",
+          "text"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.ProductImage.removedAt",
+    "label": "Add column \"removedAt\" to \"ProductImage\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "removedAt",
+        "table": "ProductImage"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"removedAt\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "ProductImage",
+          "removedAt"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"removedAt\" on \"ProductImage\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"removedAt\"",
+        "sql": "ALTER TABLE \"public\".\"ProductImage\" ADD COLUMN \"removedAt\" timestamptz(3)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"removedAt\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "ProductImage",
+          "removedAt"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"removedAt\" on \"ProductImage\""
+        }
+      },
+      {
+        "description": "verify column \"removedAt\" has type \"timestamp(3) with time zone\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "ProductImage",
+          "removedAt",
+          "timestamp(3) with time zone"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.ProductVariant.barcode",
+    "label": "Add column \"barcode\" to \"ProductVariant\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "barcode",
+        "table": "ProductVariant"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"barcode\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "ProductVariant",
+          "barcode"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"barcode\" on \"ProductVariant\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"barcode\"",
+        "sql": "ALTER TABLE \"public\".\"ProductVariant\" ADD COLUMN \"barcode\" text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"barcode\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "ProductVariant",
+          "barcode"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"barcode\" on \"ProductVariant\""
+        }
+      },
+      {
+        "description": "verify column \"barcode\" has type \"text\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "ProductVariant",
+          "barcode",
+          "text"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.ProductVariant.minimumStock",
+    "label": "Add column \"minimumStock\" to \"ProductVariant\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "minimumStock",
+        "table": "ProductVariant"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"minimumStock\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "ProductVariant",
+          "minimumStock"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"minimumStock\" on \"ProductVariant\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"minimumStock\"",
+        "sql": "ALTER TABLE \"public\".\"ProductVariant\" ADD COLUMN \"minimumStock\" int4 DEFAULT 2 NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"minimumStock\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "ProductVariant",
+          "minimumStock"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"minimumStock\" on \"ProductVariant\""
+        }
+      },
+      {
+        "description": "verify column \"minimumStock\" has type \"integer\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "ProductVariant",
+          "minimumStock",
+          "integer"
+        ]
+      },
+      {
+        "description": "verify column \"minimumStock\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "ProductVariant",
+          "minimumStock",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.Product.product_name_not_blank_7a98821b",
+    "label": "Add check constraint \"product_name_not_blank_7a98821b\" on \"Product\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "product_name_not_blank_7a98821b",
+        "table": "Product"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"product_name_not_blank_7a98821b\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "product_name_not_blank_7a98821b",
+          "public",
+          "\"public\".\"Product\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"product_name_not_blank_7a98821b\" on \"Product\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"product_name_not_blank_7a98821b\"",
+        "sql": "ALTER TABLE \"public\".\"Product\" ADD CONSTRAINT \"product_name_not_blank_7a98821b\" CHECK (btrim(\"name\") <> '')"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"product_name_not_blank_7a98821b\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "product_name_not_blank_7a98821b",
+          "public",
+          "\"public\".\"Product\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.Product.product_promo_price_valid_a9590e37",
+    "label": "Add check constraint \"product_promo_price_valid_a9590e37\" on \"Product\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "product_promo_price_valid_a9590e37",
+        "table": "Product"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"product_promo_price_valid_a9590e37\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "product_promo_price_valid_a9590e37",
+          "public",
+          "\"public\".\"Product\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"product_promo_price_valid_a9590e37\" on \"Product\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"product_promo_price_valid_a9590e37\"",
+        "sql": "ALTER TABLE \"public\".\"Product\" ADD CONSTRAINT \"product_promo_price_valid_a9590e37\" CHECK (\"promotionalPrice\" IS NULL OR (\"promotionalPrice\" > 0 AND \"promotionalPrice\" < \"salePrice\"))"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"product_promo_price_valid_a9590e37\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "product_promo_price_valid_a9590e37",
+          "public",
+          "\"public\".\"Product\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.ProductImage.product_image_color_normalized_baf4ca63",
+    "label": "Add check constraint \"product_image_color_normalized_baf4ca63\" on \"ProductImage\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "product_image_color_normalized_baf4ca63",
+        "table": "ProductImage"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"product_image_color_normalized_baf4ca63\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "product_image_color_normalized_baf4ca63",
+          "public",
+          "\"public\".\"ProductImage\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"product_image_color_normalized_baf4ca63\" on \"ProductImage\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"product_image_color_normalized_baf4ca63\"",
+        "sql": "ALTER TABLE \"public\".\"ProductImage\" ADD CONSTRAINT \"product_image_color_normalized_baf4ca63\" CHECK (\"color\" IS NULL OR (\"color\" = btrim(\"color\") AND \"color\" <> ''))"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"product_image_color_normalized_baf4ca63\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "product_image_color_normalized_baf4ca63",
+          "public",
+          "\"public\".\"ProductImage\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.ProductImage.product_image_removed_not_main_b21a9be0",
+    "label": "Add check constraint \"product_image_removed_not_main_b21a9be0\" on \"ProductImage\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "product_image_removed_not_main_b21a9be0",
+        "table": "ProductImage"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"product_image_removed_not_main_b21a9be0\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "product_image_removed_not_main_b21a9be0",
+          "public",
+          "\"public\".\"ProductImage\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"product_image_removed_not_main_b21a9be0\" on \"ProductImage\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"product_image_removed_not_main_b21a9be0\"",
+        "sql": "ALTER TABLE \"public\".\"ProductImage\" ADD CONSTRAINT \"product_image_removed_not_main_b21a9be0\" CHECK (\"removedAt\" IS NULL OR \"isMain\" = false)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"product_image_removed_not_main_b21a9be0\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "product_image_removed_not_main_b21a9be0",
+          "public",
+          "\"public\".\"ProductImage\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.ProductVariant.variant_barcode_format_628005a7",
+    "label": "Add check constraint \"variant_barcode_format_628005a7\" on \"ProductVariant\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "variant_barcode_format_628005a7",
+        "table": "ProductVariant"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"variant_barcode_format_628005a7\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "variant_barcode_format_628005a7",
+          "public",
+          "\"public\".\"ProductVariant\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"variant_barcode_format_628005a7\" on \"ProductVariant\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"variant_barcode_format_628005a7\"",
+        "sql": "ALTER TABLE \"public\".\"ProductVariant\" ADD CONSTRAINT \"variant_barcode_format_628005a7\" CHECK (\"barcode\" IS NULL OR \"barcode\" ~ '^[0-9A-Z-]{1,64}$')"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"variant_barcode_format_628005a7\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "variant_barcode_format_628005a7",
+          "public",
+          "\"public\".\"ProductVariant\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.ProductVariant.variant_color_size_trimmed_6125cf12",
+    "label": "Add check constraint \"variant_color_size_trimmed_6125cf12\" on \"ProductVariant\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "variant_color_size_trimmed_6125cf12",
+        "table": "ProductVariant"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"variant_color_size_trimmed_6125cf12\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "variant_color_size_trimmed_6125cf12",
+          "public",
+          "\"public\".\"ProductVariant\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"variant_color_size_trimmed_6125cf12\" on \"ProductVariant\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"variant_color_size_trimmed_6125cf12\"",
+        "sql": "ALTER TABLE \"public\".\"ProductVariant\" ADD CONSTRAINT \"variant_color_size_trimmed_6125cf12\" CHECK (\"color\" = btrim(\"color\") AND \"color\" <> '' AND \"size\" = btrim(\"size\") AND \"size\" <> '')"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"variant_color_size_trimmed_6125cf12\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "variant_color_size_trimmed_6125cf12",
+          "public",
+          "\"public\".\"ProductVariant\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.ProductVariant.variant_minimum_stock_non_negative_99e3bb6c",
+    "label": "Add check constraint \"variant_minimum_stock_non_negative_99e3bb6c\" on \"ProductVariant\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "variant_minimum_stock_non_negative_99e3bb6c",
+        "table": "ProductVariant"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"variant_minimum_stock_non_negative_99e3bb6c\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "variant_minimum_stock_non_negative_99e3bb6c",
+          "public",
+          "\"public\".\"ProductVariant\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"variant_minimum_stock_non_negative_99e3bb6c\" on \"ProductVariant\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"variant_minimum_stock_non_negative_99e3bb6c\"",
+        "sql": "ALTER TABLE \"public\".\"ProductVariant\" ADD CONSTRAINT \"variant_minimum_stock_non_negative_99e3bb6c\" CHECK (\"minimumStock\" >= 0)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"variant_minimum_stock_non_negative_99e3bb6c\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "variant_minimum_stock_non_negative_99e3bb6c",
+          "public",
+          "\"public\".\"ProductVariant\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.ProductVariant.variant_sku_no_whitespace_36bfb511",
+    "label": "Add check constraint \"variant_sku_no_whitespace_36bfb511\" on \"ProductVariant\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "variant_sku_no_whitespace_36bfb511",
+        "table": "ProductVariant"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"variant_sku_no_whitespace_36bfb511\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "variant_sku_no_whitespace_36bfb511",
+          "public",
+          "\"public\".\"ProductVariant\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"variant_sku_no_whitespace_36bfb511\" on \"ProductVariant\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"variant_sku_no_whitespace_36bfb511\"",
+        "sql": "ALTER TABLE \"public\".\"ProductVariant\" ADD CONSTRAINT \"variant_sku_no_whitespace_36bfb511\" CHECK (\"sku\" <> '' AND \"sku\" !~ '\\s')"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"variant_sku_no_whitespace_36bfb511\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "variant_sku_no_whitespace_36bfb511",
+          "public",
+          "\"public\".\"ProductVariant\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.ProductVariant.ProductVariant_barcode_key",
+    "label": "Add unique constraint on \"ProductVariant\" (barcode)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "ProductVariant_barcode_key",
+        "table": "ProductVariant"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"ProductVariant_barcode_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "ProductVariant_barcode_key",
+          "public",
+          "\"public\".\"ProductVariant\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"ProductVariant_barcode_key\" on \"ProductVariant\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"ProductVariant_barcode_key\"",
+        "sql": "ALTER TABLE \"public\".\"ProductVariant\" ADD CONSTRAINT \"ProductVariant_barcode_key\" UNIQUE (\"barcode\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"ProductVariant_barcode_key\" exists on (barcode)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "ProductVariant_barcode_key",
+          "public",
+          "\"public\".\"ProductVariant\"",
+          "u",
+          "[\"barcode\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.Product.Product_active_visibleOnSite_idx_ff290b66",
+    "label": "Create index \"Product_active_visibleOnSite_idx_ff290b66\" on \"Product\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "Product_active_visibleOnSite_idx_ff290b66",
+        "table": "Product"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"Product_active_visibleOnSite_idx_ff290b66\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"Product_active_visibleOnSite_idx_ff290b66\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"Product_active_visibleOnSite_idx_ff290b66\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"Product_active_visibleOnSite_idx_ff290b66\"",
+        "sql": "CREATE INDEX \"Product_active_visibleOnSite_idx_ff290b66\" ON \"public\".\"Product\" (\"active\", \"visibleOnSite\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"Product_active_visibleOnSite_idx_ff290b66\" exists on \"Product\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"Product_active_visibleOnSite_idx_ff290b66\"",
+          "i",
+          "I",
+          "\"public\".\"Product\"",
+          "btree",
+          "[\"active\",\"visibleOnSite\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.ProductImage.product_image_active_position_276a9d23",
+    "label": "Create index \"product_image_active_position_276a9d23\" on \"ProductImage\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "product_image_active_position_276a9d23",
+        "table": "ProductImage"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"product_image_active_position_276a9d23\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"product_image_active_position_276a9d23\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"product_image_active_position_276a9d23\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"product_image_active_position_276a9d23\"",
+        "sql": "CREATE UNIQUE INDEX \"product_image_active_position_276a9d23\" ON \"public\".\"ProductImage\" (\"productId\", \"position\") WHERE ((\"removedAt\" IS NULL))",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"product_image_active_position_276a9d23\" exists on \"ProductImage\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NOT NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"product_image_active_position_276a9d23\"",
+          "i",
+          "I",
+          "\"public\".\"ProductImage\"",
+          "btree",
+          "[\"productId\",\"position\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.ProductImage.product_image_single_main_3bcf97ab",
+    "label": "Create index \"product_image_single_main_3bcf97ab\" on \"ProductImage\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "product_image_single_main_3bcf97ab",
+        "table": "ProductImage"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"product_image_single_main_3bcf97ab\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"product_image_single_main_3bcf97ab\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"product_image_single_main_3bcf97ab\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"product_image_single_main_3bcf97ab\"",
+        "sql": "CREATE UNIQUE INDEX \"product_image_single_main_3bcf97ab\" ON \"public\".\"ProductImage\" (\"productId\") WHERE ((\"isMain\" = true AND \"removedAt\" IS NULL))",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"product_image_single_main_3bcf97ab\" exists on \"ProductImage\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NOT NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"product_image_single_main_3bcf97ab\"",
+          "i",
+          "I",
+          "\"public\".\"ProductImage\"",
+          "btree",
+          "[\"productId\"]"
+        ]
+      }
+    ]
+  }
+]

@@ -1,0 +1,663 @@
+[
+  {
+    "id": "table.PosHeldSale",
+    "label": "Create table \"PosHeldSale\"",
+    "summary": "Creates table \"PosHeldSale\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "PosHeldSale"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"PosHeldSale\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"PosHeldSale\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"PosHeldSale\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"PosHeldSale\"",
+        "sql": "CREATE TABLE \"public\".\"PosHeldSale\" (\n  \"claimedAt\" timestamptz(3),\n  \"claimedById\" int4,\n  \"createdAt\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  \"createdById\" int4 NOT NULL,\n  \"customerName\" text,\n  \"customerPhone\" text,\n  \"discountType\" text,\n  \"discountValue\" numeric(12,2),\n  \"id\" SERIAL NOT NULL,\n  \"itemCount\" int4 NOT NULL,\n  \"items\" text NOT NULL,\n  \"lastReleasedAt\" timestamptz(3),\n  \"lastReleasedById\" int4,\n  \"pieceCount\" int4 NOT NULL,\n  \"resolvedAt\" timestamptz(3),\n  \"resolvedById\" int4,\n  \"resumeKey\" text,\n  \"sellerId\" int4 NOT NULL,\n  \"status\" text DEFAULT 'HELD' NOT NULL,\n  \"subtotal\" numeric(12,2) NOT NULL,\n  \"total\" numeric(12,2) NOT NULL,\n  \"updatedAt\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  PRIMARY KEY (\"id\"),\n  CONSTRAINT \"PosHeldSale_discountType_check_16f73533\" CHECK (\"discountType\" IN ('PERCENT', 'AMOUNT')),\n  CONSTRAINT \"PosHeldSale_status_check_36756148\" CHECK (\"status\" IN ('HELD', 'RESUMING', 'RESUMED', 'DISCARDED')),\n  CONSTRAINT \"pos_held_sale_claim_consistent_26aa34ea\" CHECK ((\"claimedById\" IS NULL) = (\"claimedAt\" IS NULL) AND (\"claimedAt\" IS NULL) = (\"resumeKey\" IS NULL) AND (\"status\" IN ('RESUMING', 'RESUMED')) = (\"claimedById\" IS NOT NULL)),\n  CONSTRAINT \"pos_held_sale_counts_positive_a6167f27\" CHECK (\"itemCount\" > 0 AND \"pieceCount\" >= \"itemCount\"),\n  CONSTRAINT \"pos_held_sale_customer_valid_43f57b2d\" CHECK ((\"customerName\" IS NULL OR (btrim(\"customerName\") <> '' AND char_length(\"customerName\") <= 120)) AND (\"customerPhone\" IS NULL OR \"customerPhone\" ~ '^[0-9]{10,13}$')),\n  CONSTRAINT \"pos_held_sale_discount_valid_9219e04a\" CHECK ((\"discountType\" IS NULL) = (\"discountValue\" IS NULL) AND (\"discountValue\" IS NULL OR \"discountValue\" > 0) AND (\"discountType\" IS DISTINCT FROM 'PERCENT' OR \"discountValue\" <= 100)),\n  CONSTRAINT \"pos_held_sale_items_array_3d92d801\" CHECK (json_typeof(\"items\"::json) = 'array'),\n  CONSTRAINT \"pos_held_sale_release_pair_17c95112\" CHECK ((\"lastReleasedById\" IS NULL) = (\"lastReleasedAt\" IS NULL)),\n  CONSTRAINT \"pos_held_sale_resolution_pair_84e24fdc\" CHECK ((\"status\" IN ('RESUMED', 'DISCARDED')) = (\"resolvedAt\" IS NOT NULL) AND (\"resolvedAt\" IS NULL) = (\"resolvedById\" IS NULL)),\n  CONSTRAINT \"pos_held_sale_resume_key_format_a7aff500\" CHECK (\"resumeKey\" IS NULL OR \"resumeKey\" ~ '^[A-Za-z0-9_-]{16,100}$'),\n  CONSTRAINT \"pos_held_sale_resumed_by_claimant_e6e14252\" CHECK (\"status\" <> 'RESUMED' OR \"resolvedById\" = \"claimedById\"),\n  CONSTRAINT \"pos_held_sale_totals_valid_911b5501\" CHECK (\"subtotal\" >= 0 AND \"total\" >= 0 AND \"total\" <= \"subtotal\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"PosHeldSale\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"PosHeldSale\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"PosHeldSale\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "unique.PosHeldSale.PosHeldSale_resumeKey_key",
+    "label": "Add unique constraint on \"PosHeldSale\" (resumeKey)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "PosHeldSale_resumeKey_key",
+        "table": "PosHeldSale"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"PosHeldSale_resumeKey_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "PosHeldSale_resumeKey_key",
+          "public",
+          "\"public\".\"PosHeldSale\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"PosHeldSale_resumeKey_key\" on \"PosHeldSale\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"PosHeldSale_resumeKey_key\"",
+        "sql": "ALTER TABLE \"public\".\"PosHeldSale\" ADD CONSTRAINT \"PosHeldSale_resumeKey_key\" UNIQUE (\"resumeKey\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"PosHeldSale_resumeKey_key\" exists on (resumeKey)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "PosHeldSale_resumeKey_key",
+          "public",
+          "\"public\".\"PosHeldSale\"",
+          "u",
+          "[\"resumeKey\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.PosHeldSale.PosHeldSale_claimedById_idx_faa627e3",
+    "label": "Create index \"PosHeldSale_claimedById_idx_faa627e3\" on \"PosHeldSale\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "PosHeldSale_claimedById_idx_faa627e3",
+        "table": "PosHeldSale"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"PosHeldSale_claimedById_idx_faa627e3\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"PosHeldSale_claimedById_idx_faa627e3\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"PosHeldSale_claimedById_idx_faa627e3\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"PosHeldSale_claimedById_idx_faa627e3\"",
+        "sql": "CREATE INDEX \"PosHeldSale_claimedById_idx_faa627e3\" ON \"public\".\"PosHeldSale\" (\"claimedById\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"PosHeldSale_claimedById_idx_faa627e3\" exists on \"PosHeldSale\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"PosHeldSale_claimedById_idx_faa627e3\"",
+          "i",
+          "I",
+          "\"public\".\"PosHeldSale\"",
+          "btree",
+          "[\"claimedById\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.PosHeldSale.PosHeldSale_createdById_idx_8bf640ed",
+    "label": "Create index \"PosHeldSale_createdById_idx_8bf640ed\" on \"PosHeldSale\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "PosHeldSale_createdById_idx_8bf640ed",
+        "table": "PosHeldSale"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"PosHeldSale_createdById_idx_8bf640ed\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"PosHeldSale_createdById_idx_8bf640ed\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"PosHeldSale_createdById_idx_8bf640ed\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"PosHeldSale_createdById_idx_8bf640ed\"",
+        "sql": "CREATE INDEX \"PosHeldSale_createdById_idx_8bf640ed\" ON \"public\".\"PosHeldSale\" (\"createdById\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"PosHeldSale_createdById_idx_8bf640ed\" exists on \"PosHeldSale\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"PosHeldSale_createdById_idx_8bf640ed\"",
+          "i",
+          "I",
+          "\"public\".\"PosHeldSale\"",
+          "btree",
+          "[\"createdById\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.PosHeldSale.PosHeldSale_lastReleasedById_idx_1c9c7a0d",
+    "label": "Create index \"PosHeldSale_lastReleasedById_idx_1c9c7a0d\" on \"PosHeldSale\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "PosHeldSale_lastReleasedById_idx_1c9c7a0d",
+        "table": "PosHeldSale"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"PosHeldSale_lastReleasedById_idx_1c9c7a0d\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"PosHeldSale_lastReleasedById_idx_1c9c7a0d\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"PosHeldSale_lastReleasedById_idx_1c9c7a0d\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"PosHeldSale_lastReleasedById_idx_1c9c7a0d\"",
+        "sql": "CREATE INDEX \"PosHeldSale_lastReleasedById_idx_1c9c7a0d\" ON \"public\".\"PosHeldSale\" (\"lastReleasedById\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"PosHeldSale_lastReleasedById_idx_1c9c7a0d\" exists on \"PosHeldSale\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"PosHeldSale_lastReleasedById_idx_1c9c7a0d\"",
+          "i",
+          "I",
+          "\"public\".\"PosHeldSale\"",
+          "btree",
+          "[\"lastReleasedById\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.PosHeldSale.PosHeldSale_resolvedById_idx_fc75edc7",
+    "label": "Create index \"PosHeldSale_resolvedById_idx_fc75edc7\" on \"PosHeldSale\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "PosHeldSale_resolvedById_idx_fc75edc7",
+        "table": "PosHeldSale"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"PosHeldSale_resolvedById_idx_fc75edc7\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"PosHeldSale_resolvedById_idx_fc75edc7\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"PosHeldSale_resolvedById_idx_fc75edc7\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"PosHeldSale_resolvedById_idx_fc75edc7\"",
+        "sql": "CREATE INDEX \"PosHeldSale_resolvedById_idx_fc75edc7\" ON \"public\".\"PosHeldSale\" (\"resolvedById\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"PosHeldSale_resolvedById_idx_fc75edc7\" exists on \"PosHeldSale\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"PosHeldSale_resolvedById_idx_fc75edc7\"",
+          "i",
+          "I",
+          "\"public\".\"PosHeldSale\"",
+          "btree",
+          "[\"resolvedById\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.PosHeldSale.PosHeldSale_sellerId_idx_d71255f2",
+    "label": "Create index \"PosHeldSale_sellerId_idx_d71255f2\" on \"PosHeldSale\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "PosHeldSale_sellerId_idx_d71255f2",
+        "table": "PosHeldSale"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"PosHeldSale_sellerId_idx_d71255f2\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"PosHeldSale_sellerId_idx_d71255f2\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"PosHeldSale_sellerId_idx_d71255f2\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"PosHeldSale_sellerId_idx_d71255f2\"",
+        "sql": "CREATE INDEX \"PosHeldSale_sellerId_idx_d71255f2\" ON \"public\".\"PosHeldSale\" (\"sellerId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"PosHeldSale_sellerId_idx_d71255f2\" exists on \"PosHeldSale\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"PosHeldSale_sellerId_idx_d71255f2\"",
+          "i",
+          "I",
+          "\"public\".\"PosHeldSale\"",
+          "btree",
+          "[\"sellerId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.PosHeldSale.PosHeldSale_status_createdAt_idx_58610442",
+    "label": "Create index \"PosHeldSale_status_createdAt_idx_58610442\" on \"PosHeldSale\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "PosHeldSale_status_createdAt_idx_58610442",
+        "table": "PosHeldSale"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"PosHeldSale_status_createdAt_idx_58610442\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"PosHeldSale_status_createdAt_idx_58610442\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"PosHeldSale_status_createdAt_idx_58610442\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"PosHeldSale_status_createdAt_idx_58610442\"",
+        "sql": "CREATE INDEX \"PosHeldSale_status_createdAt_idx_58610442\" ON \"public\".\"PosHeldSale\" (\"status\", \"createdAt\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"PosHeldSale_status_createdAt_idx_58610442\" exists on \"PosHeldSale\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"PosHeldSale_status_createdAt_idx_58610442\"",
+          "i",
+          "I",
+          "\"public\".\"PosHeldSale\"",
+          "btree",
+          "[\"status\",\"createdAt\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.PosHeldSale.PosHeldSale_sellerId_fkey",
+    "label": "Add foreign key \"PosHeldSale_sellerId_fkey\" on \"PosHeldSale\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "PosHeldSale_sellerId_fkey",
+        "table": "PosHeldSale"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"PosHeldSale_sellerId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "PosHeldSale_sellerId_fkey",
+          "public",
+          "\"public\".\"PosHeldSale\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"PosHeldSale_sellerId_fkey\" on \"PosHeldSale\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"PosHeldSale_sellerId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"PosHeldSale\"\nADD CONSTRAINT \"PosHeldSale_sellerId_fkey\"\nFOREIGN KEY (\"sellerId\")\nREFERENCES \"public\".\"User\" (\"id\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"PosHeldSale_sellerId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "PosHeldSale_sellerId_fkey",
+          "public",
+          "\"public\".\"PosHeldSale\"",
+          "f",
+          "[\"sellerId\"]",
+          "\"public\".\"User\"",
+          "[\"id\"]",
+          "r",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.PosHeldSale.PosHeldSale_createdById_fkey",
+    "label": "Add foreign key \"PosHeldSale_createdById_fkey\" on \"PosHeldSale\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "PosHeldSale_createdById_fkey",
+        "table": "PosHeldSale"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"PosHeldSale_createdById_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "PosHeldSale_createdById_fkey",
+          "public",
+          "\"public\".\"PosHeldSale\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"PosHeldSale_createdById_fkey\" on \"PosHeldSale\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"PosHeldSale_createdById_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"PosHeldSale\"\nADD CONSTRAINT \"PosHeldSale_createdById_fkey\"\nFOREIGN KEY (\"createdById\")\nREFERENCES \"public\".\"User\" (\"id\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"PosHeldSale_createdById_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "PosHeldSale_createdById_fkey",
+          "public",
+          "\"public\".\"PosHeldSale\"",
+          "f",
+          "[\"createdById\"]",
+          "\"public\".\"User\"",
+          "[\"id\"]",
+          "r",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.PosHeldSale.PosHeldSale_claimedById_fkey",
+    "label": "Add foreign key \"PosHeldSale_claimedById_fkey\" on \"PosHeldSale\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "PosHeldSale_claimedById_fkey",
+        "table": "PosHeldSale"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"PosHeldSale_claimedById_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "PosHeldSale_claimedById_fkey",
+          "public",
+          "\"public\".\"PosHeldSale\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"PosHeldSale_claimedById_fkey\" on \"PosHeldSale\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"PosHeldSale_claimedById_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"PosHeldSale\"\nADD CONSTRAINT \"PosHeldSale_claimedById_fkey\"\nFOREIGN KEY (\"claimedById\")\nREFERENCES \"public\".\"User\" (\"id\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"PosHeldSale_claimedById_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "PosHeldSale_claimedById_fkey",
+          "public",
+          "\"public\".\"PosHeldSale\"",
+          "f",
+          "[\"claimedById\"]",
+          "\"public\".\"User\"",
+          "[\"id\"]",
+          "r",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.PosHeldSale.PosHeldSale_lastReleasedById_fkey",
+    "label": "Add foreign key \"PosHeldSale_lastReleasedById_fkey\" on \"PosHeldSale\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "PosHeldSale_lastReleasedById_fkey",
+        "table": "PosHeldSale"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"PosHeldSale_lastReleasedById_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "PosHeldSale_lastReleasedById_fkey",
+          "public",
+          "\"public\".\"PosHeldSale\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"PosHeldSale_lastReleasedById_fkey\" on \"PosHeldSale\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"PosHeldSale_lastReleasedById_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"PosHeldSale\"\nADD CONSTRAINT \"PosHeldSale_lastReleasedById_fkey\"\nFOREIGN KEY (\"lastReleasedById\")\nREFERENCES \"public\".\"User\" (\"id\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"PosHeldSale_lastReleasedById_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "PosHeldSale_lastReleasedById_fkey",
+          "public",
+          "\"public\".\"PosHeldSale\"",
+          "f",
+          "[\"lastReleasedById\"]",
+          "\"public\".\"User\"",
+          "[\"id\"]",
+          "r",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.PosHeldSale.PosHeldSale_resolvedById_fkey",
+    "label": "Add foreign key \"PosHeldSale_resolvedById_fkey\" on \"PosHeldSale\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "PosHeldSale_resolvedById_fkey",
+        "table": "PosHeldSale"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"PosHeldSale_resolvedById_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "PosHeldSale_resolvedById_fkey",
+          "public",
+          "\"public\".\"PosHeldSale\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"PosHeldSale_resolvedById_fkey\" on \"PosHeldSale\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"PosHeldSale_resolvedById_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"PosHeldSale\"\nADD CONSTRAINT \"PosHeldSale_resolvedById_fkey\"\nFOREIGN KEY (\"resolvedById\")\nREFERENCES \"public\".\"User\" (\"id\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"PosHeldSale_resolvedById_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "PosHeldSale_resolvedById_fkey",
+          "public",
+          "\"public\".\"PosHeldSale\"",
+          "f",
+          "[\"resolvedById\"]",
+          "\"public\".\"User\"",
+          "[\"id\"]",
+          "r",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "grant.PosHeldSale.app",
+    "label": "Grant SELECT, INSERT, UPDATE on PosHeldSale to loja_roupa_app",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "grant SELECT, INSERT, UPDATE on PosHeldSale and its sequence usage; no DELETE",
+        "sql": "DO $grant$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'loja_roupa_app') THEN GRANT SELECT, INSERT, UPDATE ON \"public\".\"PosHeldSale\" TO loja_roupa_app; REVOKE DELETE ON \"public\".\"PosHeldSale\" FROM loja_roupa_app; GRANT USAGE ON SEQUENCE \"public\".\"PosHeldSale_id_seq\" TO loja_roupa_app; END IF; END $grant$"
+      }
+    ],
+    "postcheck": []
+  }
+]

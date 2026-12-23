@@ -1,0 +1,1431 @@
+[
+  {
+    "id": "dropCheckConstraint.StockMovement.StockMovement_type_check_190dbd08",
+    "label": "Drop check constraint \"StockMovement_type_check_190dbd08\" on \"StockMovement\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "StockMovement_type_check_190dbd08",
+        "table": "StockMovement"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"StockMovement_type_check_190dbd08\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "StockMovement_type_check_190dbd08",
+          "public",
+          "\"public\".\"StockMovement\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "constraint \"StockMovement_type_check_190dbd08\" on \"StockMovement\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop check constraint \"StockMovement_type_check_190dbd08\"",
+        "sql": "ALTER TABLE \"public\".\"StockMovement\" DROP CONSTRAINT \"StockMovement_type_check_190dbd08\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"StockMovement_type_check_190dbd08\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "StockMovement_type_check_190dbd08",
+          "public",
+          "\"public\".\"StockMovement\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"StockMovement_type_check_190dbd08\" on \"StockMovement\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.StockOperation",
+    "label": "Create table \"StockOperation\"",
+    "summary": "Creates table \"StockOperation\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "StockOperation"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"StockOperation\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"StockOperation\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"StockOperation\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"StockOperation\"",
+        "sql": "CREATE TABLE \"public\".\"StockOperation\" (\n  \"createdAt\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  \"id\" SERIAL NOT NULL,\n  \"idempotencyKey\" text NOT NULL,\n  \"kind\" text NOT NULL,\n  \"note\" text,\n  \"reason\" text,\n  \"requestHash\" text NOT NULL,\n  \"userId\" int4 NOT NULL,\n  PRIMARY KEY (\"id\"),\n  CONSTRAINT \"StockOperation_kind_check_1d6586ac\" CHECK (\"kind\" IN ('INITIAL', 'PURCHASE', 'MANUAL_OUT', 'SALE', 'RETURN', 'ADJUSTMENT', 'LOSS', 'RESERVE', 'RELEASE')),\n  CONSTRAINT \"stock_operation_hash_format_680698f6\" CHECK (\"requestHash\" ~ '^[0-9a-f]{64}$'),\n  CONSTRAINT \"stock_operation_key_format_27e44be2\" CHECK (\"idempotencyKey\" ~ '^[A-Za-z0-9_-]{16,100}$'),\n  CONSTRAINT \"stock_operation_manual_kind_a8a2b884\" CHECK (\"kind\" IN ('PURCHASE', 'MANUAL_OUT', 'LOSS', 'ADJUSTMENT'))\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"StockOperation\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"StockOperation\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"StockOperation\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "column.public.StockMovement.averageCostAfter",
+    "label": "Add column \"averageCostAfter\" to \"StockMovement\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "averageCostAfter",
+        "table": "StockMovement"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"averageCostAfter\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "StockMovement",
+          "averageCostAfter"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"averageCostAfter\" on \"StockMovement\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"averageCostAfter\"",
+        "sql": "ALTER TABLE \"public\".\"StockMovement\" ADD COLUMN \"averageCostAfter\" numeric(12,2)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"averageCostAfter\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "StockMovement",
+          "averageCostAfter"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"averageCostAfter\" on \"StockMovement\""
+        }
+      },
+      {
+        "description": "verify column \"averageCostAfter\" has type \"numeric(12,2)\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "StockMovement",
+          "averageCostAfter",
+          "numeric(12,2)"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.StockMovement.averageCostBefore",
+    "label": "Add column \"averageCostBefore\" to \"StockMovement\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "averageCostBefore",
+        "table": "StockMovement"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"averageCostBefore\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "StockMovement",
+          "averageCostBefore"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"averageCostBefore\" on \"StockMovement\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"averageCostBefore\"",
+        "sql": "ALTER TABLE \"public\".\"StockMovement\" ADD COLUMN \"averageCostBefore\" numeric(12,2)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"averageCostBefore\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "StockMovement",
+          "averageCostBefore"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"averageCostBefore\" on \"StockMovement\""
+        }
+      },
+      {
+        "description": "verify column \"averageCostBefore\" has type \"numeric(12,2)\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "StockMovement",
+          "averageCostBefore",
+          "numeric(12,2)"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.StockMovement.note",
+    "label": "Add column \"note\" to \"StockMovement\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "note",
+        "table": "StockMovement"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"note\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "StockMovement",
+          "note"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"note\" on \"StockMovement\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"note\"",
+        "sql": "ALTER TABLE \"public\".\"StockMovement\" ADD COLUMN \"note\" text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"note\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "StockMovement",
+          "note"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"note\" on \"StockMovement\""
+        }
+      },
+      {
+        "description": "verify column \"note\" has type \"text\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "StockMovement",
+          "note",
+          "text"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.StockMovement.operationId",
+    "label": "Add column \"operationId\" to \"StockMovement\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "operationId",
+        "table": "StockMovement"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"operationId\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "StockMovement",
+          "operationId"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"operationId\" on \"StockMovement\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"operationId\"",
+        "sql": "ALTER TABLE \"public\".\"StockMovement\" ADD COLUMN \"operationId\" int4"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"operationId\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "StockMovement",
+          "operationId"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"operationId\" on \"StockMovement\""
+        }
+      },
+      {
+        "description": "verify column \"operationId\" has type \"integer\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "StockMovement",
+          "operationId",
+          "integer"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.StockMovement.outReason",
+    "label": "Add column \"outReason\" to \"StockMovement\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "outReason",
+        "table": "StockMovement"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"outReason\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "StockMovement",
+          "outReason"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"outReason\" on \"StockMovement\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"outReason\"",
+        "sql": "ALTER TABLE \"public\".\"StockMovement\" ADD COLUMN \"outReason\" text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"outReason\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "StockMovement",
+          "outReason"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"outReason\" on \"StockMovement\""
+        }
+      },
+      {
+        "description": "verify column \"outReason\" has type \"text\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "StockMovement",
+          "outReason",
+          "text"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.StockMovement.physicalStockBefore",
+    "label": "Add column \"physicalStockBefore\" to \"StockMovement\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "physicalStockBefore",
+        "table": "StockMovement"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"physicalStockBefore\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "StockMovement",
+          "physicalStockBefore"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"physicalStockBefore\" on \"StockMovement\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"physicalStockBefore\"",
+        "sql": "ALTER TABLE \"public\".\"StockMovement\" ADD COLUMN \"physicalStockBefore\" int4"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"physicalStockBefore\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "StockMovement",
+          "physicalStockBefore"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"physicalStockBefore\" on \"StockMovement\""
+        }
+      },
+      {
+        "description": "verify column \"physicalStockBefore\" has type \"integer\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "StockMovement",
+          "physicalStockBefore",
+          "integer"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.StockMovement.reservedStockBefore",
+    "label": "Add column \"reservedStockBefore\" to \"StockMovement\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "reservedStockBefore",
+        "table": "StockMovement"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"reservedStockBefore\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "StockMovement",
+          "reservedStockBefore"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"reservedStockBefore\" on \"StockMovement\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"reservedStockBefore\"",
+        "sql": "ALTER TABLE \"public\".\"StockMovement\" ADD COLUMN \"reservedStockBefore\" int4"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"reservedStockBefore\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "StockMovement",
+          "reservedStockBefore"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"reservedStockBefore\" on \"StockMovement\""
+        }
+      },
+      {
+        "description": "verify column \"reservedStockBefore\" has type \"integer\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "StockMovement",
+          "reservedStockBefore",
+          "integer"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.StockMovement.unitCost",
+    "label": "Add column \"unitCost\" to \"StockMovement\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "unitCost",
+        "table": "StockMovement"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"unitCost\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "StockMovement",
+          "unitCost"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"unitCost\" on \"StockMovement\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"unitCost\"",
+        "sql": "ALTER TABLE \"public\".\"StockMovement\" ADD COLUMN \"unitCost\" numeric(12,2)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"unitCost\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "StockMovement",
+          "unitCost"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"unitCost\" on \"StockMovement\""
+        }
+      },
+      {
+        "description": "verify column \"unitCost\" has type \"numeric(12,2)\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "StockMovement",
+          "unitCost",
+          "numeric(12,2)"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.StockMovement.StockMovement_outReason_check_c320525a",
+    "label": "Add check constraint \"StockMovement_outReason_check_c320525a\" on \"StockMovement\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "StockMovement_outReason_check_c320525a",
+        "table": "StockMovement"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"StockMovement_outReason_check_c320525a\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "StockMovement_outReason_check_c320525a",
+          "public",
+          "\"public\".\"StockMovement\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"StockMovement_outReason_check_c320525a\" on \"StockMovement\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"StockMovement_outReason_check_c320525a\"",
+        "sql": "ALTER TABLE \"public\".\"StockMovement\" ADD CONSTRAINT \"StockMovement_outReason_check_c320525a\" CHECK (\"outReason\" IN ('DAMAGE', 'LOSS', 'THEFT', 'INTERNAL_USE', 'GIFT', 'OTHER'))"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"StockMovement_outReason_check_c320525a\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "StockMovement_outReason_check_c320525a",
+          "public",
+          "\"public\".\"StockMovement\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.StockMovement.StockMovement_type_check_97a5fad3",
+    "label": "Add check constraint \"StockMovement_type_check_97a5fad3\" on \"StockMovement\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "StockMovement_type_check_97a5fad3",
+        "table": "StockMovement"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"StockMovement_type_check_97a5fad3\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "StockMovement_type_check_97a5fad3",
+          "public",
+          "\"public\".\"StockMovement\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"StockMovement_type_check_97a5fad3\" on \"StockMovement\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"StockMovement_type_check_97a5fad3\"",
+        "sql": "ALTER TABLE \"public\".\"StockMovement\" ADD CONSTRAINT \"StockMovement_type_check_97a5fad3\" CHECK (\"type\" IN ('INITIAL', 'PURCHASE', 'MANUAL_OUT', 'SALE', 'RETURN', 'ADJUSTMENT', 'LOSS', 'RESERVE', 'RELEASE'))"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"StockMovement_type_check_97a5fad3\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "StockMovement_type_check_97a5fad3",
+          "public",
+          "\"public\".\"StockMovement\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.StockMovement.stock_movement_before_pair_bf0c4e0a",
+    "label": "Add check constraint \"stock_movement_before_pair_bf0c4e0a\" on \"StockMovement\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "stock_movement_before_pair_bf0c4e0a",
+        "table": "StockMovement"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"stock_movement_before_pair_bf0c4e0a\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "stock_movement_before_pair_bf0c4e0a",
+          "public",
+          "\"public\".\"StockMovement\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"stock_movement_before_pair_bf0c4e0a\" on \"StockMovement\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"stock_movement_before_pair_bf0c4e0a\"",
+        "sql": "ALTER TABLE \"public\".\"StockMovement\" ADD CONSTRAINT \"stock_movement_before_pair_bf0c4e0a\" CHECK ((\"physicalStockBefore\" IS NULL) = (\"reservedStockBefore\" IS NULL))"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"stock_movement_before_pair_bf0c4e0a\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "stock_movement_before_pair_bf0c4e0a",
+          "public",
+          "\"public\".\"StockMovement\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.StockMovement.stock_movement_before_valid_63c094c6",
+    "label": "Add check constraint \"stock_movement_before_valid_63c094c6\" on \"StockMovement\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "stock_movement_before_valid_63c094c6",
+        "table": "StockMovement"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"stock_movement_before_valid_63c094c6\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "stock_movement_before_valid_63c094c6",
+          "public",
+          "\"public\".\"StockMovement\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"stock_movement_before_valid_63c094c6\" on \"StockMovement\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"stock_movement_before_valid_63c094c6\"",
+        "sql": "ALTER TABLE \"public\".\"StockMovement\" ADD CONSTRAINT \"stock_movement_before_valid_63c094c6\" CHECK (\"physicalStockBefore\" IS NULL OR (\"physicalStockBefore\" >= 0 AND \"reservedStockBefore\" >= 0 AND \"reservedStockBefore\" <= \"physicalStockBefore\"))"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"stock_movement_before_valid_63c094c6\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "stock_movement_before_valid_63c094c6",
+          "public",
+          "\"public\".\"StockMovement\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.StockMovement.stock_movement_costs_non_negative_b677c635",
+    "label": "Add check constraint \"stock_movement_costs_non_negative_b677c635\" on \"StockMovement\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "stock_movement_costs_non_negative_b677c635",
+        "table": "StockMovement"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"stock_movement_costs_non_negative_b677c635\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "stock_movement_costs_non_negative_b677c635",
+          "public",
+          "\"public\".\"StockMovement\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"stock_movement_costs_non_negative_b677c635\" on \"StockMovement\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"stock_movement_costs_non_negative_b677c635\"",
+        "sql": "ALTER TABLE \"public\".\"StockMovement\" ADD CONSTRAINT \"stock_movement_costs_non_negative_b677c635\" CHECK ((\"unitCost\" IS NULL OR \"unitCost\" >= 0) AND (\"averageCostBefore\" IS NULL OR \"averageCostBefore\" >= 0) AND (\"averageCostAfter\" IS NULL OR \"averageCostAfter\" >= 0))"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"stock_movement_costs_non_negative_b677c635\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "stock_movement_costs_non_negative_b677c635",
+          "public",
+          "\"public\".\"StockMovement\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.StockMovement.stock_movement_entry_positive_63d86bb1",
+    "label": "Add check constraint \"stock_movement_entry_positive_63d86bb1\" on \"StockMovement\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "stock_movement_entry_positive_63d86bb1",
+        "table": "StockMovement"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"stock_movement_entry_positive_63d86bb1\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "stock_movement_entry_positive_63d86bb1",
+          "public",
+          "\"public\".\"StockMovement\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"stock_movement_entry_positive_63d86bb1\" on \"StockMovement\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"stock_movement_entry_positive_63d86bb1\"",
+        "sql": "ALTER TABLE \"public\".\"StockMovement\" ADD CONSTRAINT \"stock_movement_entry_positive_63d86bb1\" CHECK (\"type\" NOT IN ('PURCHASE', 'RETURN') OR \"quantity\" > 0)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"stock_movement_entry_positive_63d86bb1\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "stock_movement_entry_positive_63d86bb1",
+          "public",
+          "\"public\".\"StockMovement\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.StockMovement.stock_movement_exit_negative_90bd2d95",
+    "label": "Add check constraint \"stock_movement_exit_negative_90bd2d95\" on \"StockMovement\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "stock_movement_exit_negative_90bd2d95",
+        "table": "StockMovement"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"stock_movement_exit_negative_90bd2d95\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "stock_movement_exit_negative_90bd2d95",
+          "public",
+          "\"public\".\"StockMovement\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"stock_movement_exit_negative_90bd2d95\" on \"StockMovement\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"stock_movement_exit_negative_90bd2d95\"",
+        "sql": "ALTER TABLE \"public\".\"StockMovement\" ADD CONSTRAINT \"stock_movement_exit_negative_90bd2d95\" CHECK (\"type\" NOT IN ('MANUAL_OUT', 'LOSS', 'SALE') OR \"quantity\" < 0)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"stock_movement_exit_negative_90bd2d95\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "stock_movement_exit_negative_90bd2d95",
+          "public",
+          "\"public\".\"StockMovement\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.StockMovement.stock_movement_out_reason_required_4d03ddbf",
+    "label": "Add check constraint \"stock_movement_out_reason_required_4d03ddbf\" on \"StockMovement\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "stock_movement_out_reason_required_4d03ddbf",
+        "table": "StockMovement"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"stock_movement_out_reason_required_4d03ddbf\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "stock_movement_out_reason_required_4d03ddbf",
+          "public",
+          "\"public\".\"StockMovement\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"stock_movement_out_reason_required_4d03ddbf\" on \"StockMovement\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"stock_movement_out_reason_required_4d03ddbf\"",
+        "sql": "ALTER TABLE \"public\".\"StockMovement\" ADD CONSTRAINT \"stock_movement_out_reason_required_4d03ddbf\" CHECK (\"type\" NOT IN ('MANUAL_OUT', 'LOSS') OR \"outReason\" IS NOT NULL)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"stock_movement_out_reason_required_4d03ddbf\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "stock_movement_out_reason_required_4d03ddbf",
+          "public",
+          "\"public\".\"StockMovement\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.StockMovement.stock_movement_physical_delta_7cf9bcbd",
+    "label": "Add check constraint \"stock_movement_physical_delta_7cf9bcbd\" on \"StockMovement\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "stock_movement_physical_delta_7cf9bcbd",
+        "table": "StockMovement"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"stock_movement_physical_delta_7cf9bcbd\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "stock_movement_physical_delta_7cf9bcbd",
+          "public",
+          "\"public\".\"StockMovement\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"stock_movement_physical_delta_7cf9bcbd\" on \"StockMovement\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"stock_movement_physical_delta_7cf9bcbd\"",
+        "sql": "ALTER TABLE \"public\".\"StockMovement\" ADD CONSTRAINT \"stock_movement_physical_delta_7cf9bcbd\" CHECK (\"physicalStockBefore\" IS NULL OR \"type\" IN ('RESERVE', 'RELEASE') OR \"physicalStockAfter\" - \"physicalStockBefore\" = \"quantity\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"stock_movement_physical_delta_7cf9bcbd\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "stock_movement_physical_delta_7cf9bcbd",
+          "public",
+          "\"public\".\"StockMovement\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.StockMovement.stock_movement_purchase_cost_required_39428c94",
+    "label": "Add check constraint \"stock_movement_purchase_cost_required_39428c94\" on \"StockMovement\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "stock_movement_purchase_cost_required_39428c94",
+        "table": "StockMovement"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"stock_movement_purchase_cost_required_39428c94\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "stock_movement_purchase_cost_required_39428c94",
+          "public",
+          "\"public\".\"StockMovement\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"stock_movement_purchase_cost_required_39428c94\" on \"StockMovement\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"stock_movement_purchase_cost_required_39428c94\"",
+        "sql": "ALTER TABLE \"public\".\"StockMovement\" ADD CONSTRAINT \"stock_movement_purchase_cost_required_39428c94\" CHECK (\"type\" <> 'PURCHASE' OR \"unitCost\" IS NOT NULL)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"stock_movement_purchase_cost_required_39428c94\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "stock_movement_purchase_cost_required_39428c94",
+          "public",
+          "\"public\".\"StockMovement\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.StockMovement.stock_movement_reason_not_blank_87b7fb92",
+    "label": "Add check constraint \"stock_movement_reason_not_blank_87b7fb92\" on \"StockMovement\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "stock_movement_reason_not_blank_87b7fb92",
+        "table": "StockMovement"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"stock_movement_reason_not_blank_87b7fb92\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "stock_movement_reason_not_blank_87b7fb92",
+          "public",
+          "\"public\".\"StockMovement\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"stock_movement_reason_not_blank_87b7fb92\" on \"StockMovement\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"stock_movement_reason_not_blank_87b7fb92\"",
+        "sql": "ALTER TABLE \"public\".\"StockMovement\" ADD CONSTRAINT \"stock_movement_reason_not_blank_87b7fb92\" CHECK (btrim(\"reason\") <> '')"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"stock_movement_reason_not_blank_87b7fb92\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "stock_movement_reason_not_blank_87b7fb92",
+          "public",
+          "\"public\".\"StockMovement\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.StockOperation.StockOperation_idempotencyKey_key",
+    "label": "Add unique constraint on \"StockOperation\" (idempotencyKey)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "StockOperation_idempotencyKey_key",
+        "table": "StockOperation"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"StockOperation_idempotencyKey_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "StockOperation_idempotencyKey_key",
+          "public",
+          "\"public\".\"StockOperation\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"StockOperation_idempotencyKey_key\" on \"StockOperation\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"StockOperation_idempotencyKey_key\"",
+        "sql": "ALTER TABLE \"public\".\"StockOperation\" ADD CONSTRAINT \"StockOperation_idempotencyKey_key\" UNIQUE (\"idempotencyKey\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"StockOperation_idempotencyKey_key\" exists on (idempotencyKey)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "StockOperation_idempotencyKey_key",
+          "public",
+          "\"public\".\"StockOperation\"",
+          "u",
+          "[\"idempotencyKey\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.StockMovement.StockMovement_createdAt_idx_9575dbd7",
+    "label": "Create index \"StockMovement_createdAt_idx_9575dbd7\" on \"StockMovement\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "StockMovement_createdAt_idx_9575dbd7",
+        "table": "StockMovement"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"StockMovement_createdAt_idx_9575dbd7\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"StockMovement_createdAt_idx_9575dbd7\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"StockMovement_createdAt_idx_9575dbd7\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"StockMovement_createdAt_idx_9575dbd7\"",
+        "sql": "CREATE INDEX \"StockMovement_createdAt_idx_9575dbd7\" ON \"public\".\"StockMovement\" (\"createdAt\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"StockMovement_createdAt_idx_9575dbd7\" exists on \"StockMovement\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"StockMovement_createdAt_idx_9575dbd7\"",
+          "i",
+          "I",
+          "\"public\".\"StockMovement\"",
+          "btree",
+          "[\"createdAt\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.StockMovement.StockMovement_operationId_idx_b7fd3ea8",
+    "label": "Create index \"StockMovement_operationId_idx_b7fd3ea8\" on \"StockMovement\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "StockMovement_operationId_idx_b7fd3ea8",
+        "table": "StockMovement"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"StockMovement_operationId_idx_b7fd3ea8\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"StockMovement_operationId_idx_b7fd3ea8\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"StockMovement_operationId_idx_b7fd3ea8\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"StockMovement_operationId_idx_b7fd3ea8\"",
+        "sql": "CREATE INDEX \"StockMovement_operationId_idx_b7fd3ea8\" ON \"public\".\"StockMovement\" (\"operationId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"StockMovement_operationId_idx_b7fd3ea8\" exists on \"StockMovement\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"StockMovement_operationId_idx_b7fd3ea8\"",
+          "i",
+          "I",
+          "\"public\".\"StockMovement\"",
+          "btree",
+          "[\"operationId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.StockOperation.StockOperation_userId_idx_a489d58a",
+    "label": "Create index \"StockOperation_userId_idx_a489d58a\" on \"StockOperation\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "StockOperation_userId_idx_a489d58a",
+        "table": "StockOperation"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"StockOperation_userId_idx_a489d58a\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"StockOperation_userId_idx_a489d58a\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"StockOperation_userId_idx_a489d58a\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"StockOperation_userId_idx_a489d58a\"",
+        "sql": "CREATE INDEX \"StockOperation_userId_idx_a489d58a\" ON \"public\".\"StockOperation\" (\"userId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"StockOperation_userId_idx_a489d58a\" exists on \"StockOperation\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"StockOperation_userId_idx_a489d58a\"",
+          "i",
+          "I",
+          "\"public\".\"StockOperation\"",
+          "btree",
+          "[\"userId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.StockOperation.StockOperation_userId_fkey",
+    "label": "Add foreign key \"StockOperation_userId_fkey\" on \"StockOperation\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "StockOperation_userId_fkey",
+        "table": "StockOperation"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"StockOperation_userId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "StockOperation_userId_fkey",
+          "public",
+          "\"public\".\"StockOperation\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"StockOperation_userId_fkey\" on \"StockOperation\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"StockOperation_userId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"StockOperation\"\nADD CONSTRAINT \"StockOperation_userId_fkey\"\nFOREIGN KEY (\"userId\")\nREFERENCES \"public\".\"User\" (\"id\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"StockOperation_userId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "StockOperation_userId_fkey",
+          "public",
+          "\"public\".\"StockOperation\"",
+          "f",
+          "[\"userId\"]",
+          "\"public\".\"User\"",
+          "[\"id\"]",
+          "r",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.StockMovement.StockMovement_operationId_fkey",
+    "label": "Add foreign key \"StockMovement_operationId_fkey\" on \"StockMovement\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "StockMovement_operationId_fkey",
+        "table": "StockMovement"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"StockMovement_operationId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "StockMovement_operationId_fkey",
+          "public",
+          "\"public\".\"StockMovement\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"StockMovement_operationId_fkey\" on \"StockMovement\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"StockMovement_operationId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"StockMovement\"\nADD CONSTRAINT \"StockMovement_operationId_fkey\"\nFOREIGN KEY (\"operationId\")\nREFERENCES \"public\".\"StockOperation\" (\"id\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"StockMovement_operationId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "StockMovement_operationId_fkey",
+          "public",
+          "\"public\".\"StockMovement\"",
+          "f",
+          "[\"operationId\"]",
+          "\"public\".\"StockOperation\"",
+          "[\"id\"]",
+          "r",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "data.StockMovement.initialBeforeBalances",
+    "label": "Backfill previous balances of INITIAL movements",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "fill physicalStockBefore/reservedStockBefore of INITIAL movements",
+        "sql": "UPDATE \"public\".\"StockMovement\" SET \"physicalStockBefore\" = \"physicalStockAfter\" - \"quantity\", \"reservedStockBefore\" = \"reservedStockAfter\" WHERE \"type\" = 'INITIAL' AND \"physicalStockBefore\" IS NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify every INITIAL movement has previous balances",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM \"public\".\"StockMovement\" WHERE \"type\" = 'INITIAL' AND \"physicalStockBefore\" IS NULL) AS \"result\""
+      }
+    ]
+  },
+  {
+    "id": "grant.StockOperation.app",
+    "label": "Grant append-only access on StockOperation to loja_roupa_app",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "grant SELECT, INSERT on StockOperation and its sequence usage",
+        "sql": "DO $grant$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'loja_roupa_app') THEN GRANT SELECT, INSERT ON \"public\".\"StockOperation\" TO loja_roupa_app; GRANT USAGE ON SEQUENCE \"public\".\"StockOperation_id_seq\" TO loja_roupa_app; END IF; END $grant$"
+      }
+    ],
+    "postcheck": []
+  }
+]

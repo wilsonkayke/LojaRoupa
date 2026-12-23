@@ -1,6 +1,7 @@
 # Arquivos gerados pelo Next.js
 /frontend/.next/
 /frontend/out/
+/frontend/*.tsbuildinfo
 
 # Dependências
 /frontend/node_modules/
