@@ -16,13 +16,36 @@ export class AuthService {
 
   /** Verifies credentials; the same generic error covers every failure. */
   async login(login: string, password: string): Promise<{ user: AuthenticatedUser; token: string }> {
+    const user = await this.checkCredentials(login, password);
+    if (!user) throw new UnauthorizedException(INVALID_CREDENTIALS);
+    const token = await this.tokens.sign({ userId: user.id, sessionStamp: user.sessionStamp });
+    return { user: toAuthenticatedUser(user), token };
+  }
+
+  /**
+   * Credentials check WITHOUT a session (e.g. a manager authorizing a discount
+   * at the PDV): the active user, or null for any failure. Never issues a
+   * token, never returns the hash. `credentialsStamp` is the user's session
+   * stamp at verification time (opaque, server-side only): with
+   * `credentialsUnchanged` a caller confirms, later and under its own lock,
+   * that no password/role/active change or logout happened in between.
+   */
+  async verifyCredentials(login: string, password: string): Promise<(AuthenticatedUser & { credentialsStamp: number }) | null> {
+    const user = await this.checkCredentials(login, password);
+    return user ? { ...toAuthenticatedUser(user), credentialsStamp: user.sessionStamp } : null;
+  }
+
+  /** True while the user is active and its session stamp is still `stamp` (see verifyCredentials). */
+  async credentialsUnchanged(userId: number, stamp: number): Promise<boolean> {
+    const user = await this.users.findById(userId);
+    return !!user && user.active && user.sessionStamp === stamp;
+  }
+
+  private async checkCredentials(login: string, password: string) {
     const user = await this.users.findByLogin(normalizeLogin(login));
     // Always run one Argon2 verification so timing does not reveal valid logins.
     const valid = await this.passwords.verify(user?.passwordHash ?? (await this.passwords.dummyHash()), password);
-    if (!user || !valid || !user.active) throw new UnauthorizedException(INVALID_CREDENTIALS);
-
-    const token = await this.tokens.sign({ userId: user.id, sessionStamp: user.sessionStamp });
-    return { user: toAuthenticatedUser(user), token };
+    return user && valid && user.active ? user : null;
   }
 
   /**

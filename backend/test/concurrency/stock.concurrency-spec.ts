@@ -89,6 +89,14 @@ const settle = <T>(p: Promise<T>) => p.then((value) => ({ ok: true as const, val
       { physicalStock: 'pg/int4@1', reservedStock: 'pg/int4@1', costPrice: 'pg/text@1', movements: 'pg/int4@1' },
     );
 
+  /** stockVersion as the count form reads it, filtered by the variant's own product (earlier runs never hide it). */
+  async function countVersion(id: number): Promise<number> {
+    const { productId } = await one<{ productId: number }>(a, (tx) => tx.raw.sql`SELECT "productId" FROM "ProductVariant" WHERE id = ${id}`, { productId: 'pg/int4@1' });
+    const { items } = await ops(a).listVariants({ productId, status: 'all' }, user);
+    expect(items).toEqual([expect.objectContaining({ variantId: id, stockVersion: expect.any(Number) })]);
+    return (items[0] as { stockVersion: number }).stockVersion;
+  }
+
   /** Each movement starts from the previous one's balance (no lost update). */
   async function expectChain(id: number) {
     const rows = await a.transaction(async (tx) =>
@@ -166,8 +174,7 @@ const settle = <T>(p: Promise<T>) => p.then((value) => ({ ok: true as const, val
 
   it('C04 - ajuste com contagem desatualizada é recusado; ajuste e saída concorrentes não perdem a saída', async () => {
     const id = await variant(15);
-    const [row] = (await ops(a).listVariants({ search: undefined, productId: undefined, status: 'all', pageSize: 300 }, user)).items.filter((r) => r.variantId === id) as { stockVersion: number }[];
-    const version = row!.stockVersion;
+    const version = await countVersion(id);
     expect((await settle(ops(b).exit(exit(id, 1), user))).ok).toBe(true); // a sale/exit after the count form was opened
     const stale = await settle(ops(a).adjust({ idempotencyKey: randomUUID(), reason: 'Inventário', items: [{ variantId: id, countedQuantity: 13, stockVersion: version }] }, user));
     expect(stale).toMatchObject({ ok: false, code: 'STOCK_CHANGED' });
@@ -175,14 +182,26 @@ const settle = <T>(p: Promise<T>) => p.then((value) => ({ ok: true as const, val
 
     // Adjustment holding the lock; a concurrent exit waits and applies on top of the counted balance.
     const s = await state(id);
-    const fresh = (await ops(a).listVariants({ status: 'all', pageSize: 300 }, user)).items.find((r) => r.variantId === id) as { stockVersion: number };
+    const fresh = await countVersion(id);
     expect(s.physicalStock).toBe(14);
-    const adjusting = settle(ops(a, 300).adjust({ idempotencyKey: randomUUID(), reason: 'Inventário', items: [{ variantId: id, countedQuantity: 10, stockVersion: fresh.stockVersion }] }, user));
+    const adjusting = settle(ops(a, 300).adjust({ idempotencyKey: randomUUID(), reason: 'Inventário', items: [{ variantId: id, countedQuantity: 10, stockVersion: fresh }] }, user));
     await sleep(100);
     const leaving = await settle(ops(b).exit(exit(id, 3), user));
     expect((await adjusting).ok).toBe(true);
     expect(leaving.ok).toBe(true);
     expect(await state(id)).toMatchObject({ physicalStock: 7, movements: 3 });
+    await expectChain(id);
+
+    // The opposite order: an exit holds the lock, the adjustment WAITS for it and must still see the count as outdated.
+    const before = await countVersion(id);
+    const exiting = settle(ops(b, 300).exit(exit(id, 2), user));
+    await sleep(100);
+    const t0 = Date.now();
+    const waited = await settle(ops(a).adjust({ idempotencyKey: randomUUID(), reason: 'Inventário', items: [{ variantId: id, countedQuantity: 7, stockVersion: before }] }, user));
+    expect(Date.now() - t0).toBeGreaterThanOrEqual(100); // really blocked on the exit's lock
+    expect((await exiting).ok).toBe(true);
+    expect(waited).toMatchObject({ ok: false, code: 'STOCK_CHANGED' });
+    expect(await state(id)).toMatchObject({ physicalStock: 5, movements: 4 });
     await expectChain(id);
   });
 

@@ -1,0 +1,2652 @@
+[
+  {
+    "id": "dropCheckConstraint.CashMovement.CashMovement_type_check_d163f325",
+    "label": "Drop check constraint \"CashMovement_type_check_d163f325\" on \"CashMovement\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "CashMovement_type_check_d163f325",
+        "table": "CashMovement"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"CashMovement_type_check_d163f325\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "CashMovement_type_check_d163f325",
+          "public",
+          "\"public\".\"CashMovement\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "constraint \"CashMovement_type_check_d163f325\" on \"CashMovement\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop check constraint \"CashMovement_type_check_d163f325\"",
+        "sql": "ALTER TABLE \"public\".\"CashMovement\" DROP CONSTRAINT \"CashMovement_type_check_d163f325\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"CashMovement_type_check_d163f325\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "CashMovement_type_check_d163f325",
+          "public",
+          "\"public\".\"CashMovement\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"CashMovement_type_check_d163f325\" on \"CashMovement\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "dropCheckConstraint.CashSession.cash_session_closing_math_b63dcad3",
+    "label": "Drop check constraint \"cash_session_closing_math_b63dcad3\" on \"CashSession\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "cash_session_closing_math_b63dcad3",
+        "table": "CashSession"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"cash_session_closing_math_b63dcad3\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "cash_session_closing_math_b63dcad3",
+          "public",
+          "\"public\".\"CashSession\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "constraint \"cash_session_closing_math_b63dcad3\" on \"CashSession\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop check constraint \"cash_session_closing_math_b63dcad3\"",
+        "sql": "ALTER TABLE \"public\".\"CashSession\" DROP CONSTRAINT \"cash_session_closing_math_b63dcad3\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"cash_session_closing_math_b63dcad3\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "cash_session_closing_math_b63dcad3",
+          "public",
+          "\"public\".\"CashSession\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"cash_session_closing_math_b63dcad3\" on \"CashSession\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.PosDiscountAuthorization",
+    "label": "Create table \"PosDiscountAuthorization\"",
+    "summary": "Creates table \"PosDiscountAuthorization\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "PosDiscountAuthorization"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"PosDiscountAuthorization\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"PosDiscountAuthorization\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"PosDiscountAuthorization\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"PosDiscountAuthorization\"",
+        "sql": "CREATE TABLE \"public\".\"PosDiscountAuthorization\" (\n  \"approvalHash\" text NOT NULL,\n  \"authorizerId\" int4 NOT NULL,\n  \"authorizerRole\" text NOT NULL,\n  \"cashSessionId\" int4 NOT NULL,\n  \"createdAt\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  \"discountAmount\" numeric(12,2) NOT NULL,\n  \"discountReason\" text,\n  \"discountType\" text NOT NULL,\n  \"discountValue\" numeric(12,2) NOT NULL,\n  \"expiresAt\" timestamptz(3) NOT NULL,\n  \"heldSaleId\" int4,\n  \"id\" SERIAL NOT NULL,\n  \"operatorId\" int4 NOT NULL,\n  \"orderId\" int4,\n  \"sellerId\" int4 NOT NULL,\n  \"subtotal\" numeric(12,2) NOT NULL,\n  \"tokenHash\" text NOT NULL,\n  \"usedAt\" timestamptz(3),\n  \"usedFor\" text,\n  PRIMARY KEY (\"id\"),\n  CONSTRAINT \"PosDiscountAuthorization_authorizerRole_check_1f4db583\" CHECK (\"authorizerRole\" IN ('OWNER', 'MANAGER', 'SELLER')),\n  CONSTRAINT \"PosDiscountAuthorization_discountType_check_16f73533\" CHECK (\"discountType\" IN ('PERCENT', 'AMOUNT')),\n  CONSTRAINT \"PosDiscountAuthorization_usedFor_check_eafa6ee4\" CHECK (\"usedFor\" IN ('SALE', 'HELD_SALE')),\n  CONSTRAINT \"pos_authorization_above_manager_limit_57cd2554\" CHECK (\"discountAmount\" * 5 <= \"subtotal\" OR (\"authorizerRole\" = 'OWNER' AND \"discountReason\" IS NOT NULL)),\n  CONSTRAINT \"pos_authorization_authorizer_valid_ac7a7cf2\" CHECK (\"authorizerRole\" IN ('OWNER', 'MANAGER') AND \"authorizerId\" <> \"operatorId\"),\n  CONSTRAINT \"pos_authorization_discount_valid_9670eda2\" CHECK (\"discountValue\" > 0 AND (\"discountType\" <> 'PERCENT' OR \"discountValue\" <= 100) AND \"discountAmount\" > 0 AND \"discountAmount\" <= \"subtotal\"),\n  CONSTRAINT \"pos_authorization_expiry_window_9401596f\" CHECK (\"expiresAt\" > \"createdAt\" AND \"expiresAt\" <= \"createdAt\" + interval '2 minutes'),\n  CONSTRAINT \"pos_authorization_hash_format_007fd8c2\" CHECK (\"tokenHash\" ~ '^[0-9a-f]{64}$' AND \"approvalHash\" ~ '^[0-9a-f]{64}$'),\n  CONSTRAINT \"pos_authorization_reason_valid_33e4ba0e\" CHECK (\"discountReason\" IS NULL OR (btrim(\"discountReason\") <> '' AND char_length(\"discountReason\") <= 500)),\n  CONSTRAINT \"pos_authorization_use_consistent_40211070\" CHECK ((\"usedAt\" IS NULL) = (\"usedFor\" IS NULL) AND (\"usedFor\" = 'SALE') = (\"orderId\" IS NOT NULL) AND (\"usedFor\" = 'HELD_SALE') = (\"heldSaleId\" IS NOT NULL) AND (\"usedAt\" IS NULL OR \"usedAt\" <= \"expiresAt\"))\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"PosDiscountAuthorization\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"PosDiscountAuthorization\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"PosDiscountAuthorization\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "column.public.CashMovement.orderId",
+    "label": "Add column \"orderId\" to \"CashMovement\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "orderId",
+        "table": "CashMovement"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"orderId\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "CashMovement",
+          "orderId"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"orderId\" on \"CashMovement\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"orderId\"",
+        "sql": "ALTER TABLE \"public\".\"CashMovement\" ADD COLUMN \"orderId\" int4"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"orderId\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "CashMovement",
+          "orderId"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"orderId\" on \"CashMovement\""
+        }
+      },
+      {
+        "description": "verify column \"orderId\" has type \"integer\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "CashMovement",
+          "orderId",
+          "integer"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.CashMovement.paymentId",
+    "label": "Add column \"paymentId\" to \"CashMovement\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "paymentId",
+        "table": "CashMovement"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"paymentId\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "CashMovement",
+          "paymentId"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"paymentId\" on \"CashMovement\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"paymentId\"",
+        "sql": "ALTER TABLE \"public\".\"CashMovement\" ADD COLUMN \"paymentId\" int4"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"paymentId\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "CashMovement",
+          "paymentId"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"paymentId\" on \"CashMovement\""
+        }
+      },
+      {
+        "description": "verify column \"paymentId\" has type \"integer\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "CashMovement",
+          "paymentId",
+          "integer"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.CashSession.cashSalesTotal",
+    "label": "Add column \"cashSalesTotal\" to \"CashSession\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "cashSalesTotal",
+        "table": "CashSession"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"cashSalesTotal\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "CashSession",
+          "cashSalesTotal"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"cashSalesTotal\" on \"CashSession\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"cashSalesTotal\"",
+        "sql": "ALTER TABLE \"public\".\"CashSession\" ADD COLUMN \"cashSalesTotal\" numeric(12,2)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"cashSalesTotal\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "CashSession",
+          "cashSalesTotal"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"cashSalesTotal\" on \"CashSession\""
+        }
+      },
+      {
+        "description": "verify column \"cashSalesTotal\" has type \"numeric(12,2)\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "CashSession",
+          "cashSalesTotal",
+          "numeric(12,2)"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.Order.cashSessionId",
+    "label": "Add column \"cashSessionId\" to \"Order\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "cashSessionId",
+        "table": "Order"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"cashSessionId\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Order",
+          "cashSessionId"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"cashSessionId\" on \"Order\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"cashSessionId\"",
+        "sql": "ALTER TABLE \"public\".\"Order\" ADD COLUMN \"cashSessionId\" int4"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"cashSessionId\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Order",
+          "cashSessionId"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"cashSessionId\" on \"Order\""
+        }
+      },
+      {
+        "description": "verify column \"cashSessionId\" has type \"integer\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "Order",
+          "cashSessionId",
+          "integer"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.Order.completedAt",
+    "label": "Add column \"completedAt\" to \"Order\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "completedAt",
+        "table": "Order"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"completedAt\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Order",
+          "completedAt"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"completedAt\" on \"Order\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"completedAt\"",
+        "sql": "ALTER TABLE \"public\".\"Order\" ADD COLUMN \"completedAt\" timestamptz(3)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"completedAt\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Order",
+          "completedAt"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"completedAt\" on \"Order\""
+        }
+      },
+      {
+        "description": "verify column \"completedAt\" has type \"timestamp(3) with time zone\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "Order",
+          "completedAt",
+          "timestamp(3) with time zone"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.Order.discountReason",
+    "label": "Add column \"discountReason\" to \"Order\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "discountReason",
+        "table": "Order"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"discountReason\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Order",
+          "discountReason"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"discountReason\" on \"Order\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"discountReason\"",
+        "sql": "ALTER TABLE \"public\".\"Order\" ADD COLUMN \"discountReason\" text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"discountReason\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Order",
+          "discountReason"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"discountReason\" on \"Order\""
+        }
+      },
+      {
+        "description": "verify column \"discountReason\" has type \"text\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "Order",
+          "discountReason",
+          "text"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.Order.discountType",
+    "label": "Add column \"discountType\" to \"Order\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "discountType",
+        "table": "Order"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"discountType\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Order",
+          "discountType"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"discountType\" on \"Order\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"discountType\"",
+        "sql": "ALTER TABLE \"public\".\"Order\" ADD COLUMN \"discountType\" text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"discountType\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Order",
+          "discountType"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"discountType\" on \"Order\""
+        }
+      },
+      {
+        "description": "verify column \"discountType\" has type \"text\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "Order",
+          "discountType",
+          "text"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.Order.discountValue",
+    "label": "Add column \"discountValue\" to \"Order\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "discountValue",
+        "table": "Order"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"discountValue\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Order",
+          "discountValue"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"discountValue\" on \"Order\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"discountValue\"",
+        "sql": "ALTER TABLE \"public\".\"Order\" ADD COLUMN \"discountValue\" numeric(12,2)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"discountValue\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Order",
+          "discountValue"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"discountValue\" on \"Order\""
+        }
+      },
+      {
+        "description": "verify column \"discountValue\" has type \"numeric(12,2)\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "Order",
+          "discountValue",
+          "numeric(12,2)"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.Order.requestHash",
+    "label": "Add column \"requestHash\" to \"Order\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "requestHash",
+        "table": "Order"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"requestHash\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Order",
+          "requestHash"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"requestHash\" on \"Order\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"requestHash\"",
+        "sql": "ALTER TABLE \"public\".\"Order\" ADD COLUMN \"requestHash\" text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"requestHash\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Order",
+          "requestHash"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"requestHash\" on \"Order\""
+        }
+      },
+      {
+        "description": "verify column \"requestHash\" has type \"text\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "Order",
+          "requestHash",
+          "text"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.OrderItem.listPrice",
+    "label": "Add column \"listPrice\" to \"OrderItem\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "listPrice",
+        "table": "OrderItem"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"listPrice\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "OrderItem",
+          "listPrice"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"listPrice\" on \"OrderItem\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"listPrice\"",
+        "sql": "ALTER TABLE \"public\".\"OrderItem\" ADD COLUMN \"listPrice\" numeric(12,2)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"listPrice\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "OrderItem",
+          "listPrice"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"listPrice\" on \"OrderItem\""
+        }
+      },
+      {
+        "description": "verify column \"listPrice\" has type \"numeric(12,2)\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "OrderItem",
+          "listPrice",
+          "numeric(12,2)"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.OrderItem.promotionalPrice",
+    "label": "Add column \"promotionalPrice\" to \"OrderItem\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "promotionalPrice",
+        "table": "OrderItem"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"promotionalPrice\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "OrderItem",
+          "promotionalPrice"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"promotionalPrice\" on \"OrderItem\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"promotionalPrice\"",
+        "sql": "ALTER TABLE \"public\".\"OrderItem\" ADD COLUMN \"promotionalPrice\" numeric(12,2)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"promotionalPrice\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "OrderItem",
+          "promotionalPrice"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"promotionalPrice\" on \"OrderItem\""
+        }
+      },
+      {
+        "description": "verify column \"promotionalPrice\" has type \"numeric(12,2)\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "OrderItem",
+          "promotionalPrice",
+          "numeric(12,2)"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.PosHeldSale.discountReason",
+    "label": "Add column \"discountReason\" to \"PosHeldSale\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "discountReason",
+        "table": "PosHeldSale"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"discountReason\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "PosHeldSale",
+          "discountReason"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"discountReason\" on \"PosHeldSale\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"discountReason\"",
+        "sql": "ALTER TABLE \"public\".\"PosHeldSale\" ADD COLUMN \"discountReason\" text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"discountReason\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "PosHeldSale",
+          "discountReason"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"discountReason\" on \"PosHeldSale\""
+        }
+      },
+      {
+        "description": "verify column \"discountReason\" has type \"text\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "PosHeldSale",
+          "discountReason",
+          "text"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.CashMovement.CashMovement_type_check_835f17cc",
+    "label": "Add check constraint \"CashMovement_type_check_835f17cc\" on \"CashMovement\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "CashMovement_type_check_835f17cc",
+        "table": "CashMovement"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"CashMovement_type_check_835f17cc\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "CashMovement_type_check_835f17cc",
+          "public",
+          "\"public\".\"CashMovement\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"CashMovement_type_check_835f17cc\" on \"CashMovement\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"CashMovement_type_check_835f17cc\"",
+        "sql": "ALTER TABLE \"public\".\"CashMovement\" ADD CONSTRAINT \"CashMovement_type_check_835f17cc\" CHECK (\"type\" IN ('SUPPLY', 'WITHDRAWAL', 'SALE'))"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"CashMovement_type_check_835f17cc\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "CashMovement_type_check_835f17cc",
+          "public",
+          "\"public\".\"CashMovement\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.CashMovement.cash_movement_sale_link_1e30eec6",
+    "label": "Add check constraint \"cash_movement_sale_link_1e30eec6\" on \"CashMovement\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "cash_movement_sale_link_1e30eec6",
+        "table": "CashMovement"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"cash_movement_sale_link_1e30eec6\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "cash_movement_sale_link_1e30eec6",
+          "public",
+          "\"public\".\"CashMovement\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"cash_movement_sale_link_1e30eec6\" on \"CashMovement\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"cash_movement_sale_link_1e30eec6\"",
+        "sql": "ALTER TABLE \"public\".\"CashMovement\" ADD CONSTRAINT \"cash_movement_sale_link_1e30eec6\" CHECK ((\"type\" = 'SALE') = (\"orderId\" IS NOT NULL) AND (\"type\" = 'SALE') = (\"paymentId\" IS NOT NULL))"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"cash_movement_sale_link_1e30eec6\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "cash_movement_sale_link_1e30eec6",
+          "public",
+          "\"public\".\"CashMovement\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.CashMovement.CashMovement_paymentId_key",
+    "label": "Add unique constraint on \"CashMovement\" (paymentId)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "CashMovement_paymentId_key",
+        "table": "CashMovement"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"CashMovement_paymentId_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "CashMovement_paymentId_key",
+          "public",
+          "\"public\".\"CashMovement\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"CashMovement_paymentId_key\" on \"CashMovement\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"CashMovement_paymentId_key\"",
+        "sql": "ALTER TABLE \"public\".\"CashMovement\" ADD CONSTRAINT \"CashMovement_paymentId_key\" UNIQUE (\"paymentId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"CashMovement_paymentId_key\" exists on (paymentId)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "CashMovement_paymentId_key",
+          "public",
+          "\"public\".\"CashMovement\"",
+          "u",
+          "[\"paymentId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.CashSession.cash_session_cash_sales_valid_8cefebaf",
+    "label": "Add check constraint \"cash_session_cash_sales_valid_8cefebaf\" on \"CashSession\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "cash_session_cash_sales_valid_8cefebaf",
+        "table": "CashSession"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"cash_session_cash_sales_valid_8cefebaf\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "cash_session_cash_sales_valid_8cefebaf",
+          "public",
+          "\"public\".\"CashSession\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"cash_session_cash_sales_valid_8cefebaf\" on \"CashSession\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"cash_session_cash_sales_valid_8cefebaf\"",
+        "sql": "ALTER TABLE \"public\".\"CashSession\" ADD CONSTRAINT \"cash_session_cash_sales_valid_8cefebaf\" CHECK (\"cashSalesTotal\" IS NULL OR (\"closedAt\" IS NOT NULL AND \"cashSalesTotal\" >= 0))"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"cash_session_cash_sales_valid_8cefebaf\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "cash_session_cash_sales_valid_8cefebaf",
+          "public",
+          "\"public\".\"CashSession\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.CashSession.cash_session_closing_math_fb5d3574",
+    "label": "Add check constraint \"cash_session_closing_math_fb5d3574\" on \"CashSession\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "cash_session_closing_math_fb5d3574",
+        "table": "CashSession"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"cash_session_closing_math_fb5d3574\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "cash_session_closing_math_fb5d3574",
+          "public",
+          "\"public\".\"CashSession\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"cash_session_closing_math_fb5d3574\" on \"CashSession\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"cash_session_closing_math_fb5d3574\"",
+        "sql": "ALTER TABLE \"public\".\"CashSession\" ADD CONSTRAINT \"cash_session_closing_math_fb5d3574\" CHECK (\"closedAt\" IS NULL OR (\"suppliesTotal\" >= 0 AND \"withdrawalsTotal\" >= 0 AND \"countedAmount\" >= 0 AND \"expectedAmount\" >= 0 AND \"expectedAmount\" = \"openingAmount\" + \"suppliesTotal\" + coalesce(\"cashSalesTotal\", 0) - \"withdrawalsTotal\" AND \"difference\" = \"countedAmount\" - \"expectedAmount\"))"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"cash_session_closing_math_fb5d3574\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "cash_session_closing_math_fb5d3574",
+          "public",
+          "\"public\".\"CashSession\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.Order.Order_discountType_check_16f73533",
+    "label": "Add check constraint \"Order_discountType_check_16f73533\" on \"Order\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "Order_discountType_check_16f73533",
+        "table": "Order"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"Order_discountType_check_16f73533\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Order_discountType_check_16f73533",
+          "public",
+          "\"public\".\"Order\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"Order_discountType_check_16f73533\" on \"Order\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"Order_discountType_check_16f73533\"",
+        "sql": "ALTER TABLE \"public\".\"Order\" ADD CONSTRAINT \"Order_discountType_check_16f73533\" CHECK (\"discountType\" IN ('PERCENT', 'AMOUNT'))"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"Order_discountType_check_16f73533\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "Order_discountType_check_16f73533",
+          "public",
+          "\"public\".\"Order\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.Order.order_discount_input_valid_69f9cc39",
+    "label": "Add check constraint \"order_discount_input_valid_69f9cc39\" on \"Order\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "order_discount_input_valid_69f9cc39",
+        "table": "Order"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"order_discount_input_valid_69f9cc39\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "order_discount_input_valid_69f9cc39",
+          "public",
+          "\"public\".\"Order\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"order_discount_input_valid_69f9cc39\" on \"Order\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"order_discount_input_valid_69f9cc39\"",
+        "sql": "ALTER TABLE \"public\".\"Order\" ADD CONSTRAINT \"order_discount_input_valid_69f9cc39\" CHECK ((\"discountType\" IS NULL) = (\"discountValue\" IS NULL) AND (\"discountValue\" IS NULL OR \"discountValue\" > 0) AND (\"discountType\" IS DISTINCT FROM 'PERCENT' OR \"discountValue\" <= 100) AND (\"cashSessionId\" IS NULL OR (\"discountType\" IS NULL) = (\"discountTotal\" = 0)))"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"order_discount_input_valid_69f9cc39\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "order_discount_input_valid_69f9cc39",
+          "public",
+          "\"public\".\"Order\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.Order.order_discount_reason_valid_3a9d9729",
+    "label": "Add check constraint \"order_discount_reason_valid_3a9d9729\" on \"Order\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "order_discount_reason_valid_3a9d9729",
+        "table": "Order"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"order_discount_reason_valid_3a9d9729\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "order_discount_reason_valid_3a9d9729",
+          "public",
+          "\"public\".\"Order\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"order_discount_reason_valid_3a9d9729\" on \"Order\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"order_discount_reason_valid_3a9d9729\"",
+        "sql": "ALTER TABLE \"public\".\"Order\" ADD CONSTRAINT \"order_discount_reason_valid_3a9d9729\" CHECK ((\"discountReason\" IS NULL OR (btrim(\"discountReason\") <> '' AND char_length(\"discountReason\") <= 500)) AND (\"cashSessionId\" IS NULL OR \"discountTotal\" * 5 <= \"subtotal\" OR \"discountReason\" IS NOT NULL))"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"order_discount_reason_valid_3a9d9729\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "order_discount_reason_valid_3a9d9729",
+          "public",
+          "\"public\".\"Order\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.Order.order_pdv_sale_consistent_285313e6",
+    "label": "Add check constraint \"order_pdv_sale_consistent_285313e6\" on \"Order\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "order_pdv_sale_consistent_285313e6",
+        "table": "Order"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"order_pdv_sale_consistent_285313e6\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "order_pdv_sale_consistent_285313e6",
+          "public",
+          "\"public\".\"Order\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"order_pdv_sale_consistent_285313e6\" on \"Order\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"order_pdv_sale_consistent_285313e6\"",
+        "sql": "ALTER TABLE \"public\".\"Order\" ADD CONSTRAINT \"order_pdv_sale_consistent_285313e6\" CHECK (\"cashSessionId\" IS NULL OR (\"channel\" = 'PDV' AND \"cashierId\" IS NOT NULL AND \"sellerId\" IS NOT NULL AND \"completedAt\" IS NOT NULL AND \"requestHash\" ~ '^[0-9a-f]{64}$' AND \"discountTotal\" <= \"subtotal\" AND \"total\" = \"subtotal\" - \"discountTotal\"))"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"order_pdv_sale_consistent_285313e6\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "order_pdv_sale_consistent_285313e6",
+          "public",
+          "\"public\".\"Order\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.OrderItem.order_item_list_price_valid_a61021fe",
+    "label": "Add check constraint \"order_item_list_price_valid_a61021fe\" on \"OrderItem\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "order_item_list_price_valid_a61021fe",
+        "table": "OrderItem"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"order_item_list_price_valid_a61021fe\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "order_item_list_price_valid_a61021fe",
+          "public",
+          "\"public\".\"OrderItem\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"order_item_list_price_valid_a61021fe\" on \"OrderItem\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"order_item_list_price_valid_a61021fe\"",
+        "sql": "ALTER TABLE \"public\".\"OrderItem\" ADD CONSTRAINT \"order_item_list_price_valid_a61021fe\" CHECK ((\"listPrice\" IS NULL OR \"listPrice\" >= \"unitPrice\") AND (\"promotionalPrice\" IS NULL OR (\"listPrice\" IS NOT NULL AND \"promotionalPrice\" = \"unitPrice\" AND \"promotionalPrice\" < \"listPrice\")))"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"order_item_list_price_valid_a61021fe\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "order_item_list_price_valid_a61021fe",
+          "public",
+          "\"public\".\"OrderItem\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.Payment.payment_confirmed_paid_at_9302a125",
+    "label": "Add check constraint \"payment_confirmed_paid_at_9302a125\" on \"Payment\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "payment_confirmed_paid_at_9302a125",
+        "table": "Payment"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"payment_confirmed_paid_at_9302a125\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "payment_confirmed_paid_at_9302a125",
+          "public",
+          "\"public\".\"Payment\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"payment_confirmed_paid_at_9302a125\" on \"Payment\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"payment_confirmed_paid_at_9302a125\"",
+        "sql": "ALTER TABLE \"public\".\"Payment\" ADD CONSTRAINT \"payment_confirmed_paid_at_9302a125\" CHECK (\"status\" <> 'CONFIRMED' OR \"paidAt\" IS NOT NULL)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"payment_confirmed_paid_at_9302a125\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "payment_confirmed_paid_at_9302a125",
+          "public",
+          "\"public\".\"Payment\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.Payment.payment_external_id_valid_f04f1317",
+    "label": "Add check constraint \"payment_external_id_valid_f04f1317\" on \"Payment\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "payment_external_id_valid_f04f1317",
+        "table": "Payment"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"payment_external_id_valid_f04f1317\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "payment_external_id_valid_f04f1317",
+          "public",
+          "\"public\".\"Payment\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"payment_external_id_valid_f04f1317\" on \"Payment\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"payment_external_id_valid_f04f1317\"",
+        "sql": "ALTER TABLE \"public\".\"Payment\" ADD CONSTRAINT \"payment_external_id_valid_f04f1317\" CHECK (\"externalId\" IS NULL OR (\"method\" <> 'CASH' AND btrim(\"externalId\") <> '' AND char_length(\"externalId\") <= 60 AND \"externalId\" !~ '[0-9]{13,}'))"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"payment_external_id_valid_f04f1317\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "payment_external_id_valid_f04f1317",
+          "public",
+          "\"public\".\"Payment\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.PosDiscountAuthorization.PosDiscountAuthorization_tokenHash_key",
+    "label": "Add unique constraint on \"PosDiscountAuthorization\" (tokenHash)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "PosDiscountAuthorization_tokenHash_key",
+        "table": "PosDiscountAuthorization"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"PosDiscountAuthorization_tokenHash_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "PosDiscountAuthorization_tokenHash_key",
+          "public",
+          "\"public\".\"PosDiscountAuthorization\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"PosDiscountAuthorization_tokenHash_key\" on \"PosDiscountAuthorization\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"PosDiscountAuthorization_tokenHash_key\"",
+        "sql": "ALTER TABLE \"public\".\"PosDiscountAuthorization\" ADD CONSTRAINT \"PosDiscountAuthorization_tokenHash_key\" UNIQUE (\"tokenHash\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"PosDiscountAuthorization_tokenHash_key\" exists on (tokenHash)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "PosDiscountAuthorization_tokenHash_key",
+          "public",
+          "\"public\".\"PosDiscountAuthorization\"",
+          "u",
+          "[\"tokenHash\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.PosDiscountAuthorization.PosDiscountAuthorization_orderId_key",
+    "label": "Add unique constraint on \"PosDiscountAuthorization\" (orderId)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "PosDiscountAuthorization_orderId_key",
+        "table": "PosDiscountAuthorization"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"PosDiscountAuthorization_orderId_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "PosDiscountAuthorization_orderId_key",
+          "public",
+          "\"public\".\"PosDiscountAuthorization\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"PosDiscountAuthorization_orderId_key\" on \"PosDiscountAuthorization\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"PosDiscountAuthorization_orderId_key\"",
+        "sql": "ALTER TABLE \"public\".\"PosDiscountAuthorization\" ADD CONSTRAINT \"PosDiscountAuthorization_orderId_key\" UNIQUE (\"orderId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"PosDiscountAuthorization_orderId_key\" exists on (orderId)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "PosDiscountAuthorization_orderId_key",
+          "public",
+          "\"public\".\"PosDiscountAuthorization\"",
+          "u",
+          "[\"orderId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.PosHeldSale.pos_held_sale_discount_reason_valid_cb6640a0",
+    "label": "Add check constraint \"pos_held_sale_discount_reason_valid_cb6640a0\" on \"PosHeldSale\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "pos_held_sale_discount_reason_valid_cb6640a0",
+        "table": "PosHeldSale"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"pos_held_sale_discount_reason_valid_cb6640a0\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "pos_held_sale_discount_reason_valid_cb6640a0",
+          "public",
+          "\"public\".\"PosHeldSale\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"pos_held_sale_discount_reason_valid_cb6640a0\" on \"PosHeldSale\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"pos_held_sale_discount_reason_valid_cb6640a0\"",
+        "sql": "ALTER TABLE \"public\".\"PosHeldSale\" ADD CONSTRAINT \"pos_held_sale_discount_reason_valid_cb6640a0\" CHECK (\"discountReason\" IS NULL OR (\"discountType\" IS NOT NULL AND btrim(\"discountReason\") <> '' AND char_length(\"discountReason\") <= 500))"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"pos_held_sale_discount_reason_valid_cb6640a0\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "pos_held_sale_discount_reason_valid_cb6640a0",
+          "public",
+          "\"public\".\"PosHeldSale\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.CashMovement.CashMovement_orderId_idx_d284871b",
+    "label": "Create index \"CashMovement_orderId_idx_d284871b\" on \"CashMovement\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "CashMovement_orderId_idx_d284871b",
+        "table": "CashMovement"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"CashMovement_orderId_idx_d284871b\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"CashMovement_orderId_idx_d284871b\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"CashMovement_orderId_idx_d284871b\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"CashMovement_orderId_idx_d284871b\"",
+        "sql": "CREATE INDEX \"CashMovement_orderId_idx_d284871b\" ON \"public\".\"CashMovement\" (\"orderId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"CashMovement_orderId_idx_d284871b\" exists on \"CashMovement\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"CashMovement_orderId_idx_d284871b\"",
+          "i",
+          "I",
+          "\"public\".\"CashMovement\"",
+          "btree",
+          "[\"orderId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.Order.Order_cashSessionId_idx_8e4e935f",
+    "label": "Create index \"Order_cashSessionId_idx_8e4e935f\" on \"Order\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "Order_cashSessionId_idx_8e4e935f",
+        "table": "Order"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"Order_cashSessionId_idx_8e4e935f\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"Order_cashSessionId_idx_8e4e935f\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"Order_cashSessionId_idx_8e4e935f\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"Order_cashSessionId_idx_8e4e935f\"",
+        "sql": "CREATE INDEX \"Order_cashSessionId_idx_8e4e935f\" ON \"public\".\"Order\" (\"cashSessionId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"Order_cashSessionId_idx_8e4e935f\" exists on \"Order\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"Order_cashSessionId_idx_8e4e935f\"",
+          "i",
+          "I",
+          "\"public\".\"Order\"",
+          "btree",
+          "[\"cashSessionId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.Order.Order_completedAt_idx_1f655b9e",
+    "label": "Create index \"Order_completedAt_idx_1f655b9e\" on \"Order\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "Order_completedAt_idx_1f655b9e",
+        "table": "Order"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"Order_completedAt_idx_1f655b9e\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"Order_completedAt_idx_1f655b9e\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"Order_completedAt_idx_1f655b9e\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"Order_completedAt_idx_1f655b9e\"",
+        "sql": "CREATE INDEX \"Order_completedAt_idx_1f655b9e\" ON \"public\".\"Order\" (\"completedAt\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"Order_completedAt_idx_1f655b9e\" exists on \"Order\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"Order_completedAt_idx_1f655b9e\"",
+          "i",
+          "I",
+          "\"public\".\"Order\"",
+          "btree",
+          "[\"completedAt\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.PosDiscountAuthorization.PosDiscountAuthorization_authorizerId_idx_044e6c37",
+    "label": "Create index \"PosDiscountAuthorization_authorizerId_idx_044e6c37\" on \"PosDiscountAuthorization\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "PosDiscountAuthorization_authorizerId_idx_044e6c37",
+        "table": "PosDiscountAuthorization"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"PosDiscountAuthorization_authorizerId_idx_044e6c37\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"PosDiscountAuthorization_authorizerId_idx_044e6c37\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"PosDiscountAuthorization_authorizerId_idx_044e6c37\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"PosDiscountAuthorization_authorizerId_idx_044e6c37\"",
+        "sql": "CREATE INDEX \"PosDiscountAuthorization_authorizerId_idx_044e6c37\" ON \"public\".\"PosDiscountAuthorization\" (\"authorizerId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"PosDiscountAuthorization_authorizerId_idx_044e6c37\" exists on \"PosDiscountAuthorization\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"PosDiscountAuthorization_authorizerId_idx_044e6c37\"",
+          "i",
+          "I",
+          "\"public\".\"PosDiscountAuthorization\"",
+          "btree",
+          "[\"authorizerId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.PosDiscountAuthorization.PosDiscountAuthorization_cashSessionId_idx_8e4e935f",
+    "label": "Create index \"PosDiscountAuthorization_cashSessionId_idx_8e4e935f\" on \"PosDiscountAuthorization\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "PosDiscountAuthorization_cashSessionId_idx_8e4e935f",
+        "table": "PosDiscountAuthorization"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"PosDiscountAuthorization_cashSessionId_idx_8e4e935f\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"PosDiscountAuthorization_cashSessionId_idx_8e4e935f\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"PosDiscountAuthorization_cashSessionId_idx_8e4e935f\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"PosDiscountAuthorization_cashSessionId_idx_8e4e935f\"",
+        "sql": "CREATE INDEX \"PosDiscountAuthorization_cashSessionId_idx_8e4e935f\" ON \"public\".\"PosDiscountAuthorization\" (\"cashSessionId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"PosDiscountAuthorization_cashSessionId_idx_8e4e935f\" exists on \"PosDiscountAuthorization\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"PosDiscountAuthorization_cashSessionId_idx_8e4e935f\"",
+          "i",
+          "I",
+          "\"public\".\"PosDiscountAuthorization\"",
+          "btree",
+          "[\"cashSessionId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.PosDiscountAuthorization.PosDiscountAuthorization_heldSaleId_idx_0105090d",
+    "label": "Create index \"PosDiscountAuthorization_heldSaleId_idx_0105090d\" on \"PosDiscountAuthorization\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "PosDiscountAuthorization_heldSaleId_idx_0105090d",
+        "table": "PosDiscountAuthorization"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"PosDiscountAuthorization_heldSaleId_idx_0105090d\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"PosDiscountAuthorization_heldSaleId_idx_0105090d\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"PosDiscountAuthorization_heldSaleId_idx_0105090d\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"PosDiscountAuthorization_heldSaleId_idx_0105090d\"",
+        "sql": "CREATE INDEX \"PosDiscountAuthorization_heldSaleId_idx_0105090d\" ON \"public\".\"PosDiscountAuthorization\" (\"heldSaleId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"PosDiscountAuthorization_heldSaleId_idx_0105090d\" exists on \"PosDiscountAuthorization\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"PosDiscountAuthorization_heldSaleId_idx_0105090d\"",
+          "i",
+          "I",
+          "\"public\".\"PosDiscountAuthorization\"",
+          "btree",
+          "[\"heldSaleId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.PosDiscountAuthorization.PosDiscountAuthorization_operatorId_createdAt_idx_260173cc",
+    "label": "Create index \"PosDiscountAuthorization_operatorId_createdAt_idx_260173cc\" on \"PosDiscountAuthorization\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "PosDiscountAuthorization_operatorId_createdAt_idx_260173cc",
+        "table": "PosDiscountAuthorization"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"PosDiscountAuthorization_operatorId_createdAt_idx_260173cc\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"PosDiscountAuthorization_operatorId_createdAt_idx_260173cc\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"PosDiscountAuthorization_operatorId_createdAt_idx_260173cc\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"PosDiscountAuthorization_operatorId_createdAt_idx_260173cc\"",
+        "sql": "CREATE INDEX \"PosDiscountAuthorization_operatorId_createdAt_idx_260173cc\" ON \"public\".\"PosDiscountAuthorization\" (\"operatorId\", \"createdAt\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"PosDiscountAuthorization_operatorId_createdAt_idx_260173cc\" exists on \"PosDiscountAuthorization\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"PosDiscountAuthorization_operatorId_createdAt_idx_260173cc\"",
+          "i",
+          "I",
+          "\"public\".\"PosDiscountAuthorization\"",
+          "btree",
+          "[\"operatorId\",\"createdAt\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.PosDiscountAuthorization.PosDiscountAuthorization_operatorId_idx_a95ad064",
+    "label": "Create index \"PosDiscountAuthorization_operatorId_idx_a95ad064\" on \"PosDiscountAuthorization\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "PosDiscountAuthorization_operatorId_idx_a95ad064",
+        "table": "PosDiscountAuthorization"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"PosDiscountAuthorization_operatorId_idx_a95ad064\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"PosDiscountAuthorization_operatorId_idx_a95ad064\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"PosDiscountAuthorization_operatorId_idx_a95ad064\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"PosDiscountAuthorization_operatorId_idx_a95ad064\"",
+        "sql": "CREATE INDEX \"PosDiscountAuthorization_operatorId_idx_a95ad064\" ON \"public\".\"PosDiscountAuthorization\" (\"operatorId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"PosDiscountAuthorization_operatorId_idx_a95ad064\" exists on \"PosDiscountAuthorization\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"PosDiscountAuthorization_operatorId_idx_a95ad064\"",
+          "i",
+          "I",
+          "\"public\".\"PosDiscountAuthorization\"",
+          "btree",
+          "[\"operatorId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.PosDiscountAuthorization.PosDiscountAuthorization_sellerId_idx_d71255f2",
+    "label": "Create index \"PosDiscountAuthorization_sellerId_idx_d71255f2\" on \"PosDiscountAuthorization\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "PosDiscountAuthorization_sellerId_idx_d71255f2",
+        "table": "PosDiscountAuthorization"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"PosDiscountAuthorization_sellerId_idx_d71255f2\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"PosDiscountAuthorization_sellerId_idx_d71255f2\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"PosDiscountAuthorization_sellerId_idx_d71255f2\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"PosDiscountAuthorization_sellerId_idx_d71255f2\"",
+        "sql": "CREATE INDEX \"PosDiscountAuthorization_sellerId_idx_d71255f2\" ON \"public\".\"PosDiscountAuthorization\" (\"sellerId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"PosDiscountAuthorization_sellerId_idx_d71255f2\" exists on \"PosDiscountAuthorization\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"PosDiscountAuthorization_sellerId_idx_d71255f2\"",
+          "i",
+          "I",
+          "\"public\".\"PosDiscountAuthorization\"",
+          "btree",
+          "[\"sellerId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.CashMovement.CashMovement_orderId_fkey",
+    "label": "Add foreign key \"CashMovement_orderId_fkey\" on \"CashMovement\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "CashMovement_orderId_fkey",
+        "table": "CashMovement"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"CashMovement_orderId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "CashMovement_orderId_fkey",
+          "public",
+          "\"public\".\"CashMovement\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"CashMovement_orderId_fkey\" on \"CashMovement\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"CashMovement_orderId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"CashMovement\"\nADD CONSTRAINT \"CashMovement_orderId_fkey\"\nFOREIGN KEY (\"orderId\")\nREFERENCES \"public\".\"Order\" (\"id\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"CashMovement_orderId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "CashMovement_orderId_fkey",
+          "public",
+          "\"public\".\"CashMovement\"",
+          "f",
+          "[\"orderId\"]",
+          "\"public\".\"Order\"",
+          "[\"id\"]",
+          "r",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.CashMovement.CashMovement_paymentId_fkey",
+    "label": "Add foreign key \"CashMovement_paymentId_fkey\" on \"CashMovement\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "CashMovement_paymentId_fkey",
+        "table": "CashMovement"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"CashMovement_paymentId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "CashMovement_paymentId_fkey",
+          "public",
+          "\"public\".\"CashMovement\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"CashMovement_paymentId_fkey\" on \"CashMovement\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"CashMovement_paymentId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"CashMovement\"\nADD CONSTRAINT \"CashMovement_paymentId_fkey\"\nFOREIGN KEY (\"paymentId\")\nREFERENCES \"public\".\"Payment\" (\"id\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"CashMovement_paymentId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "CashMovement_paymentId_fkey",
+          "public",
+          "\"public\".\"CashMovement\"",
+          "f",
+          "[\"paymentId\"]",
+          "\"public\".\"Payment\"",
+          "[\"id\"]",
+          "r",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.Order.Order_cashSessionId_fkey",
+    "label": "Add foreign key \"Order_cashSessionId_fkey\" on \"Order\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "Order_cashSessionId_fkey",
+        "table": "Order"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"Order_cashSessionId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Order_cashSessionId_fkey",
+          "public",
+          "\"public\".\"Order\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"Order_cashSessionId_fkey\" on \"Order\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"Order_cashSessionId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"Order\"\nADD CONSTRAINT \"Order_cashSessionId_fkey\"\nFOREIGN KEY (\"cashSessionId\")\nREFERENCES \"public\".\"CashSession\" (\"id\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"Order_cashSessionId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "Order_cashSessionId_fkey",
+          "public",
+          "\"public\".\"Order\"",
+          "f",
+          "[\"cashSessionId\"]",
+          "\"public\".\"CashSession\"",
+          "[\"id\"]",
+          "r",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.PosDiscountAuthorization.PosDiscountAuthorization_operatorId_fkey",
+    "label": "Add foreign key \"PosDiscountAuthorization_operatorId_fkey\" on \"PosDiscountAuthorization\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "PosDiscountAuthorization_operatorId_fkey",
+        "table": "PosDiscountAuthorization"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"PosDiscountAuthorization_operatorId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "PosDiscountAuthorization_operatorId_fkey",
+          "public",
+          "\"public\".\"PosDiscountAuthorization\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"PosDiscountAuthorization_operatorId_fkey\" on \"PosDiscountAuthorization\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"PosDiscountAuthorization_operatorId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"PosDiscountAuthorization\"\nADD CONSTRAINT \"PosDiscountAuthorization_operatorId_fkey\"\nFOREIGN KEY (\"operatorId\")\nREFERENCES \"public\".\"User\" (\"id\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"PosDiscountAuthorization_operatorId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "PosDiscountAuthorization_operatorId_fkey",
+          "public",
+          "\"public\".\"PosDiscountAuthorization\"",
+          "f",
+          "[\"operatorId\"]",
+          "\"public\".\"User\"",
+          "[\"id\"]",
+          "r",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.PosDiscountAuthorization.PosDiscountAuthorization_authorizerId_fkey",
+    "label": "Add foreign key \"PosDiscountAuthorization_authorizerId_fkey\" on \"PosDiscountAuthorization\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "PosDiscountAuthorization_authorizerId_fkey",
+        "table": "PosDiscountAuthorization"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"PosDiscountAuthorization_authorizerId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "PosDiscountAuthorization_authorizerId_fkey",
+          "public",
+          "\"public\".\"PosDiscountAuthorization\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"PosDiscountAuthorization_authorizerId_fkey\" on \"PosDiscountAuthorization\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"PosDiscountAuthorization_authorizerId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"PosDiscountAuthorization\"\nADD CONSTRAINT \"PosDiscountAuthorization_authorizerId_fkey\"\nFOREIGN KEY (\"authorizerId\")\nREFERENCES \"public\".\"User\" (\"id\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"PosDiscountAuthorization_authorizerId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "PosDiscountAuthorization_authorizerId_fkey",
+          "public",
+          "\"public\".\"PosDiscountAuthorization\"",
+          "f",
+          "[\"authorizerId\"]",
+          "\"public\".\"User\"",
+          "[\"id\"]",
+          "r",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.PosDiscountAuthorization.PosDiscountAuthorization_sellerId_fkey",
+    "label": "Add foreign key \"PosDiscountAuthorization_sellerId_fkey\" on \"PosDiscountAuthorization\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "PosDiscountAuthorization_sellerId_fkey",
+        "table": "PosDiscountAuthorization"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"PosDiscountAuthorization_sellerId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "PosDiscountAuthorization_sellerId_fkey",
+          "public",
+          "\"public\".\"PosDiscountAuthorization\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"PosDiscountAuthorization_sellerId_fkey\" on \"PosDiscountAuthorization\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"PosDiscountAuthorization_sellerId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"PosDiscountAuthorization\"\nADD CONSTRAINT \"PosDiscountAuthorization_sellerId_fkey\"\nFOREIGN KEY (\"sellerId\")\nREFERENCES \"public\".\"User\" (\"id\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"PosDiscountAuthorization_sellerId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "PosDiscountAuthorization_sellerId_fkey",
+          "public",
+          "\"public\".\"PosDiscountAuthorization\"",
+          "f",
+          "[\"sellerId\"]",
+          "\"public\".\"User\"",
+          "[\"id\"]",
+          "r",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.PosDiscountAuthorization.PosDiscountAuthorization_cashSessionId_fkey",
+    "label": "Add foreign key \"PosDiscountAuthorization_cashSessionId_fkey\" on \"PosDiscountAuthorization\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "PosDiscountAuthorization_cashSessionId_fkey",
+        "table": "PosDiscountAuthorization"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"PosDiscountAuthorization_cashSessionId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "PosDiscountAuthorization_cashSessionId_fkey",
+          "public",
+          "\"public\".\"PosDiscountAuthorization\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"PosDiscountAuthorization_cashSessionId_fkey\" on \"PosDiscountAuthorization\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"PosDiscountAuthorization_cashSessionId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"PosDiscountAuthorization\"\nADD CONSTRAINT \"PosDiscountAuthorization_cashSessionId_fkey\"\nFOREIGN KEY (\"cashSessionId\")\nREFERENCES \"public\".\"CashSession\" (\"id\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"PosDiscountAuthorization_cashSessionId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "PosDiscountAuthorization_cashSessionId_fkey",
+          "public",
+          "\"public\".\"PosDiscountAuthorization\"",
+          "f",
+          "[\"cashSessionId\"]",
+          "\"public\".\"CashSession\"",
+          "[\"id\"]",
+          "r",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.PosDiscountAuthorization.PosDiscountAuthorization_orderId_fkey",
+    "label": "Add foreign key \"PosDiscountAuthorization_orderId_fkey\" on \"PosDiscountAuthorization\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "PosDiscountAuthorization_orderId_fkey",
+        "table": "PosDiscountAuthorization"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"PosDiscountAuthorization_orderId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "PosDiscountAuthorization_orderId_fkey",
+          "public",
+          "\"public\".\"PosDiscountAuthorization\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"PosDiscountAuthorization_orderId_fkey\" on \"PosDiscountAuthorization\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"PosDiscountAuthorization_orderId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"PosDiscountAuthorization\"\nADD CONSTRAINT \"PosDiscountAuthorization_orderId_fkey\"\nFOREIGN KEY (\"orderId\")\nREFERENCES \"public\".\"Order\" (\"id\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"PosDiscountAuthorization_orderId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "PosDiscountAuthorization_orderId_fkey",
+          "public",
+          "\"public\".\"PosDiscountAuthorization\"",
+          "f",
+          "[\"orderId\"]",
+          "\"public\".\"Order\"",
+          "[\"id\"]",
+          "r",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.PosDiscountAuthorization.PosDiscountAuthorization_heldSaleId_fkey",
+    "label": "Add foreign key \"PosDiscountAuthorization_heldSaleId_fkey\" on \"PosDiscountAuthorization\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "PosDiscountAuthorization_heldSaleId_fkey",
+        "table": "PosDiscountAuthorization"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"PosDiscountAuthorization_heldSaleId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "PosDiscountAuthorization_heldSaleId_fkey",
+          "public",
+          "\"public\".\"PosDiscountAuthorization\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"PosDiscountAuthorization_heldSaleId_fkey\" on \"PosDiscountAuthorization\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"PosDiscountAuthorization_heldSaleId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"PosDiscountAuthorization\"\nADD CONSTRAINT \"PosDiscountAuthorization_heldSaleId_fkey\"\nFOREIGN KEY (\"heldSaleId\")\nREFERENCES \"public\".\"PosHeldSale\" (\"id\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"PosDiscountAuthorization_heldSaleId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "PosDiscountAuthorization_heldSaleId_fkey",
+          "public",
+          "\"public\".\"PosDiscountAuthorization\"",
+          "f",
+          "[\"heldSaleId\"]",
+          "\"public\".\"PosHeldSale\"",
+          "[\"id\"]",
+          "r",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "grant.PosDiscountAuthorization.app",
+    "label": "Grant SELECT, INSERT, UPDATE on PosDiscountAuthorization to loja_roupa_app (no DELETE)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "grant SELECT, INSERT, UPDATE on PosDiscountAuthorization and its sequence usage; no DELETE",
+        "sql": "DO $grant$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'loja_roupa_app') THEN GRANT SELECT, INSERT, UPDATE ON \"public\".\"PosDiscountAuthorization\" TO loja_roupa_app; REVOKE DELETE, TRUNCATE ON \"public\".\"PosDiscountAuthorization\" FROM loja_roupa_app; GRANT USAGE ON SEQUENCE \"public\".\"PosDiscountAuthorization_id_seq\" TO loja_roupa_app; END IF; END $grant$"
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "trigger.CashSession.guard.v2",
+    "label": "Trigger: cash_session_guard also verifies closing totals against the movements",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [
+      {
+        "description": "cash_session_guard exists",
+        "sql": "SELECT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'cash_session_guard' AND NOT tgisinternal) AS \"result\""
+      }
+    ],
+    "execute": [
+      {
+        "description": "replace function cash_session_guard",
+        "sql": "CREATE OR REPLACE FUNCTION \"public\".\"cash_session_guard\"() RETURNS trigger LANGUAGE plpgsql AS $fn$\nDECLARE\n  t record;\nBEGIN\n  IF TG_OP = 'DELETE' THEN\n    RAISE EXCEPTION 'cash sessions are never deleted' USING ERRCODE = '55000', CONSTRAINT = 'cash_session_guard';\n  END IF;\n  IF OLD.\"status\" = 'CLOSED' THEN\n    RAISE EXCEPTION 'closed cash session % is immutable', OLD.\"id\" USING ERRCODE = '55000', CONSTRAINT = 'cash_session_guard';\n  END IF;\n  IF NEW.\"id\" IS DISTINCT FROM OLD.\"id\" OR NEW.\"openingAmount\" IS DISTINCT FROM OLD.\"openingAmount\"\n     OR NEW.\"openingNote\" IS DISTINCT FROM OLD.\"openingNote\" OR NEW.\"openedById\" IS DISTINCT FROM OLD.\"openedById\"\n     OR NEW.\"openedAt\" IS DISTINCT FROM OLD.\"openedAt\" OR NEW.\"openKey\" IS DISTINCT FROM OLD.\"openKey\"\n     OR NEW.\"openHash\" IS DISTINCT FROM OLD.\"openHash\" OR NEW.\"createdAt\" IS DISTINCT FROM OLD.\"createdAt\" THEN\n    RAISE EXCEPTION 'opening data of cash session % is immutable', OLD.\"id\" USING ERRCODE = '55000', CONSTRAINT = 'cash_session_guard';\n  END IF;\n  IF NEW.\"status\" = 'CLOSED' THEN\n    SELECT coalesce(sum(\"amount\") FILTER (WHERE \"type\" = 'SUPPLY'), 0) AS supplies,\n           coalesce(sum(\"amount\") FILTER (WHERE \"type\" = 'WITHDRAWAL'), 0) AS withdrawals,\n           coalesce(sum(\"amount\") FILTER (WHERE \"type\" = 'SALE'), 0) AS sales\n      INTO t FROM \"public\".\"CashMovement\" WHERE \"sessionId\" = OLD.\"id\";\n    IF NEW.\"cashSalesTotal\" IS NULL OR NEW.\"cashSalesTotal\" <> t.sales OR NEW.\"suppliesTotal\" <> t.supplies OR NEW.\"withdrawalsTotal\" <> t.withdrawals THEN\n      RAISE EXCEPTION 'closing totals of cash session % do not match its movements', OLD.\"id\" USING ERRCODE = '55000', CONSTRAINT = 'cash_session_guard';\n    END IF;\n  END IF;\n  RETURN NEW;\nEND\n$fn$;"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "cash_session_guard checks the totals",
+        "sql": "SELECT EXISTS (SELECT 1 FROM pg_proc WHERE proname = 'cash_session_guard' AND prosrc LIKE '%cashSalesTotal%') AS \"result\""
+      }
+    ]
+  },
+  {
+    "id": "trigger.CashMovement.guard.v2",
+    "label": "Trigger: cash_movement_guard also validates sale receipts",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [
+      {
+        "description": "cash_movement_guard exists",
+        "sql": "SELECT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'cash_movement_guard' AND NOT tgisinternal) AS \"result\""
+      }
+    ],
+    "execute": [
+      {
+        "description": "replace function cash_movement_guard",
+        "sql": "CREATE OR REPLACE FUNCTION \"public\".\"cash_movement_guard\"() RETURNS trigger LANGUAGE plpgsql AS $fn$\nBEGIN\n  IF TG_OP <> 'INSERT' THEN\n    RAISE EXCEPTION 'cash movements are immutable' USING ERRCODE = '55000', CONSTRAINT = 'cash_movement_guard';\n  END IF;\n  -- FOR SHARE: a concurrent close waits for this insert (and vice versa).\n  PERFORM 1 FROM \"public\".\"CashSession\" WHERE \"id\" = NEW.\"sessionId\" AND \"status\" = 'OPEN' FOR SHARE;\n  IF NOT FOUND THEN\n    RAISE EXCEPTION 'cash session % is not open', NEW.\"sessionId\" USING ERRCODE = '55000', CONSTRAINT = 'cash_movement_guard';\n  END IF;\n  IF NEW.\"type\" = 'SALE' THEN\n    PERFORM 1 FROM \"public\".\"Payment\" p JOIN \"public\".\"Order\" o ON o.\"id\" = p.\"orderId\"\n      WHERE p.\"id\" = NEW.\"paymentId\" AND p.\"orderId\" = NEW.\"orderId\" AND p.\"method\" = 'CASH' AND p.\"status\" = 'CONFIRMED'\n        AND p.\"amount\" = NEW.\"amount\" AND o.\"cashSessionId\" = NEW.\"sessionId\" AND o.\"status\" = 'PENDING';\n    IF NOT FOUND THEN\n      RAISE EXCEPTION 'sale cash movement does not match a cash payment of this session' USING ERRCODE = '55000', CONSTRAINT = 'cash_movement_guard';\n    END IF;\n  END IF;\n  RETURN NEW;\nEND\n$fn$;"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "cash_movement_guard validates sales",
+        "sql": "SELECT EXISTS (SELECT 1 FROM pg_proc WHERE proname = 'cash_movement_guard' AND prosrc LIKE '%paymentId%') AS \"result\""
+      }
+    ]
+  },
+  {
+    "id": "trigger.Order.pdvSaleGuard",
+    "label": "Trigger: PDV sales only in an open cash session, built then sealed once; immutable history",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create function and trigger order_pdv_sale_guard",
+        "sql": "CREATE FUNCTION \"public\".\"order_pdv_sale_guard\"() RETURNS trigger LANGUAGE plpgsql AS $fn$\nBEGIN\n  IF TG_OP = 'DELETE' THEN\n    IF OLD.\"cashSessionId\" IS NOT NULL THEN\n      RAISE EXCEPTION 'PDV sales are never deleted' USING ERRCODE = '55000', CONSTRAINT = 'order_pdv_sale_guard';\n    END IF;\n    RETURN OLD;\n  END IF;\n  IF TG_OP = 'INSERT' THEN\n    IF NEW.\"cashSessionId\" IS NOT NULL THEN\n      PERFORM 1 FROM \"public\".\"CashSession\" WHERE \"id\" = NEW.\"cashSessionId\" AND \"status\" = 'OPEN' FOR SHARE;\n      IF NOT FOUND THEN\n        RAISE EXCEPTION 'cash session % is not open', NEW.\"cashSessionId\" USING ERRCODE = '55000', CONSTRAINT = 'order_pdv_sale_guard';\n      END IF;\n      IF NEW.\"status\" <> 'PENDING' THEN\n        RAISE EXCEPTION 'a PDV sale is created in construction (PENDING) and sealed by its finalization' USING ERRCODE = '55000', CONSTRAINT = 'order_pdv_sale_guard';\n      END IF;\n      -- Server timestamp, never a client one (now() rounded like the column). Not an identity check.\n      IF NEW.\"completedAt\" IS DISTINCT FROM now()::timestamptz(3) THEN\n        RAISE EXCEPTION 'completedAt of a PDV sale is the server transaction time' USING ERRCODE = '55000', CONSTRAINT = 'order_pdv_sale_guard';\n      END IF;\n    END IF;\n    RETURN NEW;\n  END IF;\n  IF OLD.\"cashSessionId\" IS NOT NULL OR NEW.\"cashSessionId\" IS NOT NULL THEN\n    IF (NEW.\"id\", NEW.\"idempotencyKey\", NEW.\"requestHash\", NEW.\"channel\", NEW.\"cashSessionId\", NEW.\"customerId\", NEW.\"customerName\", NEW.\"customerPhone\",\n        NEW.\"sellerId\", NEW.\"cashierId\", NEW.\"acceptedById\", NEW.\"acceptedAt\", NEW.\"subtotal\", NEW.\"discountTotal\", NEW.\"total\",\n        NEW.\"discountType\", NEW.\"discountValue\", NEW.\"discountReason\", NEW.\"completedAt\", NEW.\"createdAt\")\n       IS DISTINCT FROM\n       (OLD.\"id\", OLD.\"idempotencyKey\", OLD.\"requestHash\", OLD.\"channel\", OLD.\"cashSessionId\", OLD.\"customerId\", OLD.\"customerName\", OLD.\"customerPhone\",\n        OLD.\"sellerId\", OLD.\"cashierId\", OLD.\"acceptedById\", OLD.\"acceptedAt\", OLD.\"subtotal\", OLD.\"discountTotal\", OLD.\"total\",\n        OLD.\"discountType\", OLD.\"discountValue\", OLD.\"discountReason\", OLD.\"completedAt\", OLD.\"createdAt\") THEN\n      RAISE EXCEPTION 'PDV sale % is immutable', OLD.\"id\" USING ERRCODE = '55000', CONSTRAINT = 'order_pdv_sale_guard';\n    END IF;\n    IF (OLD.\"status\" = 'PENDING' AND NEW.\"status\" NOT IN ('PENDING', 'COMPLETED')) OR (OLD.\"status\" <> 'PENDING' AND NEW.\"status\" = 'PENDING') THEN\n      RAISE EXCEPTION 'PDV sale % goes from construction to completed once, never back', OLD.\"id\" USING ERRCODE = '55000', CONSTRAINT = 'order_pdv_sale_guard';\n    END IF;\n  END IF;\n  RETURN NEW;\nEND\n$fn$;\nCREATE TRIGGER \"order_pdv_sale_guard\" BEFORE INSERT OR UPDATE OR DELETE ON \"public\".\"Order\" FOR EACH ROW EXECUTE FUNCTION \"public\".\"order_pdv_sale_guard\"();"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "trigger order_pdv_sale_guard exists",
+        "sql": "SELECT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'order_pdv_sale_guard' AND NOT tgisinternal) AS \"result\""
+      }
+    ]
+  },
+  {
+    "id": "trigger.OrderItem.pdvSaleGuard",
+    "label": "Trigger: items of PDV sales are written only by their finalization and never changed",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create function pos_sale_items_guard and triggers on OrderItem and OrderItemVariant",
+        "sql": "CREATE FUNCTION \"public\".\"pos_sale_items_guard\"() RETURNS trigger LANGUAGE plpgsql AS $fn$\nDECLARE\n  sale boolean;\n  building boolean;\nBEGIN\n  IF TG_TABLE_NAME = 'OrderItem' THEN\n    SELECT o.\"cashSessionId\" IS NOT NULL, o.\"status\" = 'PENDING' INTO sale, building FROM \"public\".\"Order\" o\n      WHERE o.\"id\" = CASE WHEN TG_OP = 'INSERT' THEN NEW.\"orderId\" ELSE OLD.\"orderId\" END;\n  ELSE\n    SELECT o.\"cashSessionId\" IS NOT NULL, o.\"status\" = 'PENDING' INTO sale, building FROM \"public\".\"OrderItem\" i JOIN \"public\".\"Order\" o ON o.\"id\" = i.\"orderId\"\n      WHERE i.\"id\" = CASE WHEN TG_OP = 'INSERT' THEN NEW.\"orderItemId\" ELSE OLD.\"orderItemId\" END;\n  END IF;\n  IF TG_OP = 'INSERT' AND NOT FOUND THEN\n    RAISE EXCEPTION 'the order of this item is not visible to this transaction' USING ERRCODE = '23503', CONSTRAINT = 'pos_sale_items_guard';\n  END IF;\n  IF coalesce(sale, false) AND (TG_OP <> 'INSERT' OR NOT coalesce(building, false)) THEN\n    RAISE EXCEPTION 'items of PDV sales are immutable' USING ERRCODE = '55000', CONSTRAINT = 'pos_sale_items_guard';\n  END IF;\n  RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;\nEND\n$fn$;\nCREATE TRIGGER \"pos_sale_items_guard\" BEFORE INSERT OR UPDATE OR DELETE ON \"public\".\"OrderItem\" FOR EACH ROW EXECUTE FUNCTION \"public\".\"pos_sale_items_guard\"();\nCREATE TRIGGER \"pos_sale_item_variants_guard\" BEFORE INSERT OR UPDATE OR DELETE ON \"public\".\"OrderItemVariant\" FOR EACH ROW EXECUTE FUNCTION \"public\".\"pos_sale_items_guard\"();"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "triggers pos_sale_items_guard exist",
+        "sql": "SELECT (SELECT count(*) FROM pg_trigger WHERE tgname IN ('pos_sale_items_guard', 'pos_sale_item_variants_guard') AND NOT tgisinternal) = 2 AS \"result\""
+      }
+    ]
+  },
+  {
+    "id": "trigger.Payment.pdvSaleGuard",
+    "label": "Trigger: payments of PDV sales are written only by their finalization; immutable (status only)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create function and trigger payment_pdv_sale_guard",
+        "sql": "CREATE FUNCTION \"public\".\"payment_pdv_sale_guard\"() RETURNS trigger LANGUAGE plpgsql AS $fn$\nDECLARE\n  sale boolean;\n  building boolean;\nBEGIN\n  IF TG_OP = 'INSERT' THEN\n    SELECT o.\"cashSessionId\" IS NOT NULL, o.\"status\" = 'PENDING' INTO sale, building FROM \"public\".\"Order\" o WHERE o.\"id\" = NEW.\"orderId\";\n    IF NOT FOUND THEN\n      RAISE EXCEPTION 'the order of this payment is not visible to this transaction' USING ERRCODE = '23503', CONSTRAINT = 'payment_pdv_sale_guard';\n    END IF;\n    IF coalesce(sale, false) AND NOT coalesce(building, false) THEN\n      RAISE EXCEPTION 'payments cannot be added to a completed PDV sale' USING ERRCODE = '55000', CONSTRAINT = 'payment_pdv_sale_guard';\n    END IF;\n    RETURN NEW;\n  END IF;\n  SELECT o.\"cashSessionId\" IS NOT NULL INTO sale FROM \"public\".\"Order\" o WHERE o.\"id\" = OLD.\"orderId\";\n  IF coalesce(sale, false) AND (TG_OP = 'DELETE' OR\n     (NEW.\"id\", NEW.\"idempotencyKey\", NEW.\"method\", NEW.\"amount\", NEW.\"receivedAmount\", NEW.\"changeAmount\", NEW.\"installments\",\n      NEW.\"externalId\", NEW.\"paidAt\", NEW.\"orderId\", NEW.\"receivedById\", NEW.\"createdAt\")\n     IS DISTINCT FROM\n     (OLD.\"id\", OLD.\"idempotencyKey\", OLD.\"method\", OLD.\"amount\", OLD.\"receivedAmount\", OLD.\"changeAmount\", OLD.\"installments\",\n      OLD.\"externalId\", OLD.\"paidAt\", OLD.\"orderId\", OLD.\"receivedById\", OLD.\"createdAt\")) THEN\n    RAISE EXCEPTION 'payments of PDV sales are immutable' USING ERRCODE = '55000', CONSTRAINT = 'payment_pdv_sale_guard';\n  END IF;\n  RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;\nEND\n$fn$;\nCREATE TRIGGER \"payment_pdv_sale_guard\" BEFORE INSERT OR UPDATE OR DELETE ON \"public\".\"Payment\" FOR EACH ROW EXECUTE FUNCTION \"public\".\"payment_pdv_sale_guard\"();"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "trigger payment_pdv_sale_guard exists",
+        "sql": "SELECT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'payment_pdv_sale_guard' AND NOT tgisinternal) AS \"result\""
+      }
+    ]
+  },
+  {
+    "id": "trigger.Order.pdvSaleIntegrity",
+    "label": "Deferred constraint trigger: a PDV sale commits only sealed and with consistent items, stock exits, payments and drawer receipt",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create function and deferred constraint trigger pdv_sale_integrity",
+        "sql": "CREATE FUNCTION \"public\".\"pdv_sale_integrity\"() RETURNS trigger LANGUAGE plpgsql AS $fn$\nDECLARE\n  o record;\n  i record;\n  p record;\n  m record;\n  stock_mismatch integer;\n  problem text;\nBEGIN\n  SELECT \"id\", \"status\", \"cashSessionId\", \"subtotal\", \"discountTotal\", \"total\" INTO o FROM \"public\".\"Order\" WHERE \"id\" = NEW.\"id\";\n  -- Lines: positive quantities, total = unit price × quantity, allocations add up to the line,\n  -- SIMPLE = exactly one variant of the same quantity, KIT = component quantities multiple of the line's.\n  SELECT count(*) AS lines, coalesce(sum(x.\"totalPrice\"), 0) AS amount,\n         count(*) FILTER (WHERE x.\"totalPrice\" <> x.\"unitPrice\" * x.\"quantity\" OR x.vn = 0 OR x.alloc IS DISTINCT FROM x.\"totalPrice\" OR x.badq > 0\n                           OR (x.\"type\" = 'SIMPLE' AND (x.vn <> 1 OR x.vq <> x.\"quantity\"))) AS bad\n    INTO i\n    FROM (SELECT it.\"id\", it.\"type\", it.\"quantity\", it.\"unitPrice\", it.\"totalPrice\", count(v.\"id\") AS vn, sum(v.\"allocatedTotal\") AS alloc,\n                 sum(v.\"quantity\") AS vq, count(v.\"id\") FILTER (WHERE v.\"quantity\" % it.\"quantity\" <> 0) AS badq\n            FROM \"public\".\"OrderItem\" it LEFT JOIN \"public\".\"OrderItemVariant\" v ON v.\"orderItemId\" = it.\"id\"\n           WHERE it.\"orderId\" = o.\"id\" GROUP BY it.\"id\") x;\n  -- Stock: the SALE movements of the order are exactly the sold variants (per variant, consolidated).\n  SELECT count(*) INTO stock_mismatch\n    FROM (SELECT v.\"variantId\", sum(v.\"quantity\") AS q FROM \"public\".\"OrderItem\" it JOIN \"public\".\"OrderItemVariant\" v ON v.\"orderItemId\" = it.\"id\"\n           WHERE it.\"orderId\" = o.\"id\" GROUP BY v.\"variantId\") a\n    FULL JOIN (SELECT s.\"variantId\", -sum(s.\"quantity\") AS q FROM \"public\".\"StockMovement\" s\n                WHERE s.\"orderId\" = o.\"id\" AND s.\"type\" = 'SALE' GROUP BY s.\"variantId\") b ON b.\"variantId\" = a.\"variantId\"\n   WHERE a.q IS DISTINCT FROM b.q;\n  -- Payments: one per method, confirmed, positive; cash received − change = applied; electronic: no change, nothing received.\n  SELECT count(*) AS n, count(DISTINCT \"method\") AS methods, coalesce(sum(\"amount\"), 0) AS applied,\n         count(*) FILTER (WHERE \"method\" = 'CASH') AS cash_n, coalesce(sum(\"amount\") FILTER (WHERE \"method\" = 'CASH'), 0) AS cash_amount,\n         count(*) FILTER (WHERE \"status\" <> 'CONFIRMED' OR \"amount\" <= 0 OR \"paidAt\" IS NULL\n                           OR (\"method\" = 'CASH' AND (\"receivedAmount\" IS NULL OR \"receivedAmount\" - \"changeAmount\" <> \"amount\" OR \"installments\" <> 1))\n                           OR (\"method\" <> 'CASH' AND (\"changeAmount\" <> 0 OR \"receivedAmount\" IS NOT NULL))\n                           OR \"installments\" NOT BETWEEN 1 AND 12 OR (\"method\" <> 'CREDIT' AND \"installments\" <> 1)\n                           OR \"amount\" * 100 < \"installments\") AS bad\n    INTO p FROM \"public\".\"Payment\" WHERE \"orderId\" = o.\"id\";\n  -- Drawer: only SALE receipts of this order's CASH payment, same session, same (net) amount.\n  SELECT count(*) AS n, coalesce(sum(cm.\"amount\"), 0) AS amount,\n         count(*) FILTER (WHERE cm.\"type\" <> 'SALE' OR cm.\"sessionId\" <> o.\"cashSessionId\" OR pp.\"id\" IS NULL OR pp.\"orderId\" <> o.\"id\"\n                           OR pp.\"method\" <> 'CASH' OR cm.\"amount\" <> pp.\"amount\") AS bad\n    INTO m FROM \"public\".\"CashMovement\" cm LEFT JOIN \"public\".\"Payment\" pp ON pp.\"id\" = cm.\"paymentId\" WHERE cm.\"orderId\" = o.\"id\";\n\n  problem := CASE\n    WHEN o.\"id\" IS NULL THEN 'sale not found'\n    WHEN o.\"status\" <> 'COMPLETED' THEN 'sale was not sealed (status ' || o.\"status\" || ')'\n    WHEN o.\"total\" <> o.\"subtotal\" - o.\"discountTotal\" THEN 'total <> subtotal - discount'\n    WHEN i.lines = 0 THEN 'sale without items'\n    WHEN i.bad > 0 THEN 'item quantities, prices or allocations are inconsistent'\n    WHEN i.amount <> o.\"subtotal\" THEN 'items do not add up to the subtotal'\n    WHEN stock_mismatch > 0 THEN 'stock exits do not match the sold variants'\n    WHEN o.\"total\" = 0 AND (p.n > 0 OR m.n > 0) THEN 'a fully discounted sale has no payment and no drawer entry'\n    WHEN o.\"total\" > 0 AND p.n = 0 THEN 'sale without payment'\n    WHEN p.methods <> p.n THEN 'more than one payment of the same method'\n    WHEN p.bad > 0 THEN 'invalid payment (status, change, received amount or installments)'\n    WHEN p.applied <> o.\"total\" THEN 'payments do not add up to the total'\n    WHEN m.bad > 0 THEN 'drawer entry not matching a cash payment of this sale and session'\n    WHEN m.n <> p.cash_n OR m.amount <> p.cash_amount THEN 'drawer entries do not match the net cash paid'\n  END;\n  IF problem IS NOT NULL THEN\n    RAISE EXCEPTION 'PDV sale %: %', NEW.\"id\", problem USING ERRCODE = '23514', CONSTRAINT = 'pdv_sale_integrity';\n  END IF;\n  RETURN NULL;\nEND\n$fn$;\nCREATE CONSTRAINT TRIGGER \"pdv_sale_integrity\" AFTER INSERT ON \"public\".\"Order\" DEFERRABLE INITIALLY DEFERRED\n  FOR EACH ROW WHEN (NEW.\"cashSessionId\" IS NOT NULL) EXECUTE FUNCTION \"public\".\"pdv_sale_integrity\"();"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "pdv_sale_integrity is a deferrable, initially deferred constraint trigger",
+        "sql": "SELECT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'pdv_sale_integrity' AND NOT tgisinternal AND tgconstraint <> 0 AND tgdeferrable AND tginitdeferred) AS \"result\""
+      }
+    ]
+  },
+  {
+    "id": "trigger.PosDiscountAuthorization.guard",
+    "label": "Trigger: discount authorizations are single-use, time-limited and immutable",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create function and trigger pos_discount_authorization_guard",
+        "sql": "CREATE FUNCTION \"public\".\"pos_discount_authorization_guard\"() RETURNS trigger LANGUAGE plpgsql AS $fn$\nBEGIN\n  IF TG_OP = 'DELETE' THEN\n    RAISE EXCEPTION 'discount authorizations are never deleted' USING ERRCODE = '55000', CONSTRAINT = 'pos_discount_authorization_guard';\n  END IF;\n  IF OLD.\"usedAt\" IS NOT NULL THEN\n    RAISE EXCEPTION 'discount authorization % was already used', OLD.\"id\" USING ERRCODE = '55000', CONSTRAINT = 'pos_discount_authorization_guard';\n  END IF;\n  IF NEW.\"usedAt\" IS NULL OR clock_timestamp() > OLD.\"expiresAt\" THEN\n    RAISE EXCEPTION 'discount authorization % expired or not consumed', OLD.\"id\" USING ERRCODE = '55000', CONSTRAINT = 'pos_discount_authorization_guard';\n  END IF;\n  IF (NEW.\"id\", NEW.\"tokenHash\", NEW.\"operatorId\", NEW.\"authorizerId\", NEW.\"authorizerRole\", NEW.\"sellerId\", NEW.\"cashSessionId\", NEW.\"approvalHash\",\n      NEW.\"subtotal\", NEW.\"discountType\", NEW.\"discountValue\", NEW.\"discountAmount\", NEW.\"discountReason\", NEW.\"expiresAt\", NEW.\"createdAt\")\n     IS DISTINCT FROM\n     (OLD.\"id\", OLD.\"tokenHash\", OLD.\"operatorId\", OLD.\"authorizerId\", OLD.\"authorizerRole\", OLD.\"sellerId\", OLD.\"cashSessionId\", OLD.\"approvalHash\",\n      OLD.\"subtotal\", OLD.\"discountType\", OLD.\"discountValue\", OLD.\"discountAmount\", OLD.\"discountReason\", OLD.\"expiresAt\", OLD.\"createdAt\") THEN\n    RAISE EXCEPTION 'discount authorization % is immutable', OLD.\"id\" USING ERRCODE = '55000', CONSTRAINT = 'pos_discount_authorization_guard';\n  END IF;\n  RETURN NEW;\nEND\n$fn$;\nCREATE TRIGGER \"pos_discount_authorization_guard\" BEFORE UPDATE OR DELETE ON \"public\".\"PosDiscountAuthorization\" FOR EACH ROW EXECUTE FUNCTION \"public\".\"pos_discount_authorization_guard\"();"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "trigger pos_discount_authorization_guard exists",
+        "sql": "SELECT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'pos_discount_authorization_guard' AND NOT tgisinternal) AS \"result\""
+      }
+    ]
+  }
+]

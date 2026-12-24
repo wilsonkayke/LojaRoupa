@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canWithdraw, centsToMoney, closingResult, closingSummary, expectedCents, parseMoney } from './cash-math.js';
+import { canWithdraw, cashLimitError, centsToMoney, closingResult, closingSummary, expectedCents, parseMoney } from './cash-math.js';
 
 describe('cash-math', () => {
   it('saldo esperado exato em centavos: inicial + suprimentos − sangrias (inicial contado uma vez)', () => {
@@ -40,5 +40,30 @@ describe('cash-math', () => {
   it('formatação com sinal', () => {
     expect(centsToMoney(-1050n)).toBe('-10.50');
     expect(centsToMoney(5n)).toBe('0.05');
+  });
+
+  it('vendas em dinheiro entram pelo valor líquido; Pix e cartões ficam fora da gaveta', () => {
+    // inicial 100 + suprimento 20 + vendas em dinheiro 79,90 − sangria 50 = 149,90
+    expect(expectedCents(10000n, { SUPPLY: 2000n, SALE: 7990n, WITHDRAWAL: 5000n })).toBe(14990n);
+    expect(closingSummary('100.00', '20.00', '50.00', '149.90', '79.90')).toMatchObject({ expectedAmount: '149.90', difference: '0.00', result: 'EXACT' });
+    expect(closingSummary('100.00', '0.00', '0.00', '100.00')).toMatchObject({ expectedAmount: '100.00', difference: '0.00' });
+  });
+});
+
+describe('cash-math — limites dos totais da sessão (Numeric(12, 2))', () => {
+  const MAX = 999_999_999_999n;
+  const zero = { SUPPLY: 0n, WITHDRAWAL: 0n, SALE: 0n };
+  it('maior total válido passa; um centavo acima é recusado', () => {
+    expect(cashLimitError(0n, zero, { type: 'SALE', cents: MAX })).toBeNull();
+    expect(cashLimitError(0n, zero, { type: 'SALE', cents: MAX + 1n })).toMatch(/limite de R\$ 9\.999\.999\.999,99/);
+    expect(cashLimitError(0n, zero, { type: 'SUPPLY', cents: MAX + 1n })).not.toBeNull();
+  });
+  it('soma de lançamentos válidos que ultrapassa o limite (vendas acumuladas, saldo esperado)', () => {
+    expect(cashLimitError(0n, { ...zero, SALE: MAX - 10n }, { type: 'SALE', cents: 10n })).toBeNull();
+    expect(cashLimitError(0n, { ...zero, SALE: MAX - 10n }, { type: 'SALE', cents: 11n })).not.toBeNull();
+    // Each total fits, but opening + supplies + sales (the expected amount) does not.
+    expect(cashLimitError(1n, { ...zero, SUPPLY: MAX - 1n }, { type: 'SALE', cents: 1n })).not.toBeNull();
+    // A withdrawal lowers the expected amount, but its own running total is a column too.
+    expect(cashLimitError(MAX, { ...zero, WITHDRAWAL: MAX - 1n, SUPPLY: MAX - 1n }, { type: 'WITHDRAWAL', cents: 2n })).not.toBeNull();
   });
 });

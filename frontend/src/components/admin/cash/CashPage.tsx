@@ -154,6 +154,14 @@ export function CashPage() {
                   <Indicator label="Sangrias" value={formatBRL(full.withdrawalsTotal)} />
                   <Indicator label="Saldo esperado em dinheiro" value={formatBRL(full.expectedAmount)} tone="strong" />
                 </div>
+                <div className="grid grid-cols-2 gap-3 lg:grid-cols-6">
+                  <Indicator label="Vendas em dinheiro" value={formatBRL(full.cashSalesTotal)} />
+                  <Indicator label="Pix" value={formatBRL(full.pixTotal)} />
+                  <Indicator label="Débito" value={formatBRL(full.debitTotal)} />
+                  <Indicator label="Crédito" value={formatBRL(full.creditTotal)} />
+                  <Indicator label="Total vendido" value={formatBRL(full.salesTotal)} />
+                  <Indicator label="Vendas" value={String(full.salesCount)} />
+                </div>
                 <p className="text-xs text-slate-500">
                   Abertura às {TIME_FORMAT.format(new Date(full.openedAt))} · responsável {full.openedBy.name}
                   {full.openingNote ? ` · “${full.openingNote}”` : ""}. Pix e cartões não entram no saldo da gaveta.
@@ -337,9 +345,21 @@ function SessionDetail({ id, onClose }: { id: number; onClose: () => void }) {
               </dd>
             </div>
             <div>
-              <dt className="text-xs text-slate-500">Saldo inicial · suprimentos · sangrias</dt>
+              <dt className="text-xs text-slate-500">Saldo inicial · suprimentos · vendas em dinheiro · sangrias</dt>
               <dd className="tabular-nums">
-                {formatBRL(s.openingAmount)} · + {formatBRL(s.suppliesTotal)} · − {formatBRL(s.withdrawalsTotal)}
+                {formatBRL(s.openingAmount)} · + {formatBRL(s.suppliesTotal)} · + {formatBRL(s.cashSalesTotal)} · − {formatBRL(s.withdrawalsTotal)}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs text-slate-500">Pix · débito · crédito (fora da gaveta)</dt>
+              <dd className="tabular-nums">
+                {formatBRL(s.pixTotal)} · {formatBRL(s.debitTotal)} · {formatBRL(s.creditTotal)}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs text-slate-500">Total vendido · vendas</dt>
+              <dd className="tabular-nums">
+                {formatBRL(s.salesTotal)} · {s.salesCount}
               </dd>
             </div>
             <div>

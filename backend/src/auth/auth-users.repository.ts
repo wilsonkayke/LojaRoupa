@@ -52,9 +52,12 @@ export class PrismaAuthUsersRepository extends AuthUsersRepository {
   }
 
   async revokeSessions(id: number): Promise<void> {
-    // Strictly increases the stamp even if the clock did not move.
+    // Strictly increases the stamp even if the clock did not move. The row is locked BEFORE the clock is
+    // read: a plain UPDATE computes clock_timestamp() and only then waits for a concurrent FOR SHARE, so a
+    // logout that waited for a discount authorization would be stamped before it and not invalidate it.
     await this.q.execute(
-      this.q.raw.sql`UPDATE "User" SET "updatedAt" = GREATEST(clock_timestamp(), "updatedAt" + interval '1 millisecond') WHERE id = ${id}`
+      this.q.raw.sql`WITH locked AS (SELECT id FROM "User" WHERE id = ${id} FOR UPDATE)
+          UPDATE "User" u SET "updatedAt" = GREATEST(clock_timestamp(), u."updatedAt" + interval '1 millisecond') FROM locked WHERE u.id = locked.id`
         .affectedCount()
         .build(),
     );

@@ -1,12 +1,15 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { ArrowLeft, History, Search, X } from "lucide-react";
+import { movementFiltersFrom, movementQueryFrom } from "../../../lib/catalog-filters";
 import { errorMessage } from "../../../lib/errors";
 import { formatBRL } from "../../../lib/money";
-import { MOVEMENT_LABEL, OUT_REASON_LABEL, stockApi, type MovementQuery, type MovementType, type StockMovement } from "../../../lib/stock";
+import { MOVEMENT_LABEL, OUT_REASON_LABEL, stockApi, type MovementType, type StockMovement } from "../../../lib/stock";
+import { useSearchText, useUrlFilters } from "../useUrlFilters";
+import { Button } from "../ui/Button";
 import { Select } from "../ui/Fields";
 import { EmptyState, PageHeader, Pagination } from "../ui/Misc";
 import { Alert, ErrorState, Spinner } from "../ui/States";
@@ -14,13 +17,6 @@ import { MovementBadge, signed } from "./shared";
 
 const TYPES = Object.keys(MOVEMENT_LABEL) as MovementType[];
 const dateTime = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" });
-
-/** Local calendar day → ISO instant (start or end of that day in the browser's time zone). */
-function dayBoundary(day: string | undefined, end: boolean): string | undefined {
-  if (!day || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return undefined;
-  const d = new Date(`${day}T${end ? "23:59:59.999" : "00:00:00"}`);
-  return Number.isNaN(d.getTime()) ? undefined : d.toISOString();
-}
 
 function Balance({ before, after }: { before: number | null; after: number }) {
   return (
@@ -32,50 +28,27 @@ function Balance({ before, after }: { before: number | null; after: number }) {
 
 /** Read-only, paginated stock history (OWNER and MANAGER). */
 export function StockHistory() {
-  const router = useRouter();
-  const pathname = usePathname();
   const params = useSearchParams();
-  const [searchText, setSearchText] = useState(params.get("busca") ?? "");
+  const { update, clear } = useUrlFilters();
+  const filters = useMemo(() => movementFiltersFrom(params), [params]);
+  const query = useMemo(() => movementQueryFrom(params), [params]);
+  const [searchText, setSearchText] = useSearchText(filters.search, useCallback((busca: string) => void update({ busca }), [update]), 350);
+  const [fromText, setFromText] = useSearchText(filters.from, useCallback((de: string) => void update({ de }), [update]), 350);
+  const [toText, setToText] = useSearchText(filters.to, useCallback((ate: string) => void update({ ate }), [update]), 350);
   const [options, setOptions] = useState<{ colors: string[]; sizes: string[]; users: { id: number; name: string }[] }>({ colors: [], sizes: [], users: [] });
-  const [result, setResult] = useState<{ key: string; data?: Awaited<ReturnType<typeof stockApi.movements>>; error?: string } | null>(null);
+  const [result, setResult] = useState<{ key: string; query: typeof query; data?: Awaited<ReturnType<typeof stockApi.movements>>; error?: string } | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
+  const [clears, setClears] = useState(0);
 
-  const query = useMemo<MovementQuery>(() => {
-    const p = (k: string) => params.get(k) ?? undefined;
-    return {
-      search: p("busca"),
-      variantId: p("variante") ? Number(p("variante")) : undefined,
-      orderId: p("pedido") ? Number(p("pedido")) : undefined,
-      type: TYPES.includes(p("tipo") as MovementType) ? (p("tipo") as MovementType) : undefined,
-      userId: p("responsavel") ? Number(p("responsavel")) : undefined,
-      color: p("cor"),
-      size: p("tamanho"),
-      from: dayBoundary(p("de"), false),
-      to: dayBoundary(p("ate"), true),
-      page: p("pagina") ? Math.max(1, Number(p("pagina"))) : 1,
-      pageSize: 30,
-    };
-  }, [params]);
   const requestKey = JSON.stringify([query, reloadKey]);
 
-  function setParam(updates: Record<string, string | null>, resetPage = true) {
-    const next = new URLSearchParams(params.toString());
-    for (const [k, v] of Object.entries(updates)) {
-      if (v) next.set(k, v);
-      else next.delete(k);
-    }
-    if (resetPage) next.delete("pagina");
-    const s = next.toString();
-    router.replace(s ? `${pathname}?${s}` : pathname, { scroll: false });
+  function clearFilters() {
+    setSearchText("");
+    setFromText("");
+    setToText("");
+    setClears((n) => n + 1);
+    if (!clear()) setReloadKey((k) => k + 1); // nothing to clear: still a fresh list
   }
-
-  useEffect(() => {
-    const t = setTimeout(() => {
-      if ((params.get("busca") ?? "") !== searchText.trim()) setParam({ busca: searchText.trim() || null });
-    }, 350);
-    return () => clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- only the typed text triggers the debounce
-  }, [searchText]);
 
   useEffect(() => {
     let alive = true;
@@ -88,8 +61,9 @@ export function StockHistory() {
   useEffect(() => {
     let alive = true;
     stockApi.movements(query).then(
-      (page) => alive && setResult({ key: requestKey, data: page }),
-      (err: unknown) => alive && setResult((prev) => ({ key: requestKey, data: prev?.data, error: errorMessage(err) })),
+      (page) => alive && setResult({ key: requestKey, query, data: page }),
+      // A failed refresh keeps the list; a failed search never leaves the rows of other filters on screen.
+      (err: unknown) => alive && setResult((prev) => ({ key: requestKey, query, data: prev?.query === query ? prev.data : undefined, error: errorMessage(err) })),
     );
     return () => {
       alive = false;
@@ -108,18 +82,18 @@ export function StockHistory() {
         Estoque
       </Link>
       <PageHeader title="Histórico de movimentações" description="Registro imutável: movimentações não podem ser editadas nem excluídas." />
-      {query.variantId && (
+      {filters.variantId && (
         <div className="mb-3 flex items-center gap-2 text-sm">
-          <span className="rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1 text-indigo-800">Variação: {variantLabel ?? `#${query.variantId}`}</span>
-          <button type="button" onClick={() => setParam({ variante: null, rotulo: null })} className="inline-flex items-center gap-1 rounded p-1 text-slate-600 hover:bg-slate-100" aria-label="Remover filtro de variação">
+          <span className="rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1 text-indigo-800">Variação: {variantLabel ?? `#${filters.variantId}`}</span>
+          <button type="button" onClick={() => update({ variante: null, rotulo: null })} className="inline-flex items-center gap-1 rounded p-1 text-slate-600 hover:bg-slate-100" aria-label="Remover filtro de variação">
             <X className="size-4" aria-hidden />
           </button>
         </div>
       )}
-      {query.orderId && (
+      {filters.orderId && (
         <div className="mb-3 flex items-center gap-2 text-sm">
-          <span className="rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1 text-indigo-800">Pedido #{query.orderId}</span>
-          <button type="button" onClick={() => setParam({ pedido: null })} className="inline-flex items-center gap-1 rounded p-1 text-slate-600 hover:bg-slate-100" aria-label="Remover filtro de pedido">
+          <span className="rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1 text-indigo-800">Pedido #{filters.orderId}</span>
+          <button type="button" onClick={() => update({ pedido: null })} className="inline-flex items-center gap-1 rounded p-1 text-slate-600 hover:bg-slate-100" aria-label="Remover filtro de pedido">
             <X className="size-4" aria-hidden />
           </button>
         </div>
@@ -139,7 +113,7 @@ export function StockHistory() {
             className="h-10 w-full rounded-md border border-slate-300 bg-white pl-9 pr-3 text-sm focus:border-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-600/20"
           />
         </div>
-        <Select label="Tipo" hideLabel value={params.get("tipo") ?? ""} onChange={(e) => setParam({ tipo: e.target.value || null })}>
+        <Select label="Tipo" hideLabel value={filters.type} onChange={(e) => update({ tipo: e.target.value })}>
           <option value="">Todos os tipos</option>
           {TYPES.map((t) => (
             <option key={t} value={t}>
@@ -147,24 +121,27 @@ export function StockHistory() {
             </option>
           ))}
         </Select>
-        <Select label="Responsável" hideLabel value={params.get("responsavel") ?? ""} onChange={(e) => setParam({ responsavel: e.target.value || null })}>
+        <Select label="Responsável" hideLabel value={filters.userId} onChange={(e) => update({ responsavel: e.target.value })}>
           <option value="">Todos os responsáveis</option>
+          {filters.userId && !options.users.some((u) => String(u.id) === filters.userId) && <option value={filters.userId}>Funcionário #{filters.userId}</option>}
           {options.users.map((u) => (
             <option key={u.id} value={u.id}>
               {u.name}
             </option>
           ))}
         </Select>
-        <Select label="Cor" hideLabel value={params.get("cor") ?? ""} onChange={(e) => setParam({ cor: e.target.value || null })}>
+        <Select label="Cor" hideLabel value={filters.color} onChange={(e) => update({ cor: e.target.value })}>
           <option value="">Todas as cores</option>
+          {filters.color && !options.colors.includes(filters.color) && <option value={filters.color}>{filters.color}</option>}
           {options.colors.map((c) => (
             <option key={c} value={c}>
               {c}
             </option>
           ))}
         </Select>
-        <Select label="Tamanho" hideLabel value={params.get("tamanho") ?? ""} onChange={(e) => setParam({ tamanho: e.target.value || null })}>
+        <Select label="Tamanho" hideLabel value={filters.size} onChange={(e) => update({ tamanho: e.target.value })}>
           <option value="">Todos os tamanhos</option>
+          {filters.size && !options.sizes.includes(filters.size) && <option value={filters.size}>{filters.size}</option>}
           {options.sizes.map((s) => (
             <option key={s} value={s}>
               {s}
@@ -175,14 +152,17 @@ export function StockHistory() {
           <label htmlFor="history-from" className="sr-only">
             Data inicial
           </label>
-          <input id="history-from" type="date" value={params.get("de") ?? ""} onChange={(e) => setParam({ de: e.target.value || null })} title="Data inicial" className="h-10 w-full rounded-md border border-slate-300 bg-white px-2 text-sm" />
+          <input id="history-from" key={clears} type="date" value={fromText} onChange={(e) => setFromText(e.target.value)} title="Data inicial" className="h-10 w-full rounded-md border border-slate-300 bg-white px-2 text-sm" />
         </div>
         <div>
           <label htmlFor="history-to" className="sr-only">
             Data final
           </label>
-          <input id="history-to" type="date" value={params.get("ate") ?? ""} onChange={(e) => setParam({ ate: e.target.value || null })} title="Data final" className="h-10 w-full rounded-md border border-slate-300 bg-white px-2 text-sm" />
+          <input id="history-to" key={clears} type="date" value={toText} onChange={(e) => setToText(e.target.value)} title="Data final" className="h-10 w-full rounded-md border border-slate-300 bg-white px-2 text-sm" />
         </div>
+        <Button variant="ghost" className="justify-self-start" onClick={clearFilters}>
+          Limpar filtros
+        </Button>
       </div>
 
       {loadError && !data ? (
@@ -267,7 +247,7 @@ export function StockHistory() {
             </table>
           </div>
           <div className="border-t border-slate-100 px-3 py-2">
-            <Pagination page={data.page} totalPages={data.totalPages} total={data.total} onPage={(p) => setParam({ pagina: p > 1 ? String(p) : null }, false)} disabled={loading} />
+            <Pagination page={data.page} totalPages={data.totalPages} total={data.total} onPage={(p) => update({ pagina: p > 1 ? String(p) : "" })} disabled={loading} />
           </div>
         </div>
       )}

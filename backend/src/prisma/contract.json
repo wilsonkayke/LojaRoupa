@@ -44,6 +44,10 @@
       "model": "Payment",
       "namespace": "public"
     },
+    "PosDiscountAuthorization": {
+      "model": "PosDiscountAuthorization",
+      "namespace": "public"
+    },
     "PosHeldSale": {
       "model": "PosHeldSale",
       "namespace": "public"
@@ -99,6 +103,10 @@
               {
                 "name": "WITHDRAWAL",
                 "value": "WITHDRAWAL"
+              },
+              {
+                "name": "SALE",
+                "value": "SALE"
               }
             ]
           },
@@ -288,6 +296,19 @@
               {
                 "name": "REFUNDED",
                 "value": "REFUNDED"
+              }
+            ]
+          },
+          "PosAuthorizationUse": {
+            "codecId": "pg/text@1",
+            "members": [
+              {
+                "name": "SALE",
+                "value": "SALE"
+              },
+              {
+                "name": "HELD_SALE",
+                "value": "HELD_SALE"
               }
             ]
           },
@@ -540,6 +561,20 @@
                   "kind": "scalar"
                 }
               },
+              "orderId": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "paymentId": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
               "reason": {
                 "nullable": false,
                 "type": {
@@ -583,6 +618,38 @@
               }
             },
             "relations": {
+              "order": {
+                "cardinality": "N:1",
+                "nullable": true,
+                "on": {
+                  "localFields": [
+                    "orderId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Order",
+                  "namespace": "public"
+                }
+              },
+              "payment": {
+                "cardinality": "N:1",
+                "nullable": true,
+                "on": {
+                  "localFields": [
+                    "paymentId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Payment",
+                  "namespace": "public"
+                }
+              },
               "session": {
                 "cardinality": "N:1",
                 "nullable": false,
@@ -630,6 +697,12 @@
                 "idempotencyKey": {
                   "column": "idempotencyKey"
                 },
+                "orderId": {
+                  "column": "orderId"
+                },
+                "paymentId": {
+                  "column": "paymentId"
+                },
                 "reason": {
                   "column": "reason"
                 },
@@ -657,6 +730,17 @@
                 "type": {
                   "codecId": "pg/bool@1",
                   "kind": "scalar"
+                }
+              },
+              "cashSalesTotal": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/numeric@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 12,
+                    "scale": 2
+                  }
                 }
               },
               "closedAt": {
@@ -889,12 +973,30 @@
                   "model": "User",
                   "namespace": "public"
                 }
+              },
+              "orders": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "cashSessionId"
+                  ]
+                },
+                "to": {
+                  "model": "Order",
+                  "namespace": "public"
+                }
               }
             },
             "storage": {
               "fields": {
                 "blindClose": {
                   "column": "blindClose"
+                },
+                "cashSalesTotal": {
+                  "column": "cashSalesTotal"
                 },
                 "closedAt": {
                   "column": "closedAt"
@@ -1364,6 +1466,13 @@
                   }
                 }
               },
+              "cashSessionId": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
               "cashierId": {
                 "nullable": true,
                 "type": {
@@ -1382,6 +1491,16 @@
                   "entityName": "SalesChannel",
                   "namespaceId": "public",
                   "plane": "domain"
+                }
+              },
+              "completedAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
                 }
               },
               "createdAt": {
@@ -1538,8 +1657,39 @@
                   "kind": "scalar"
                 }
               },
+              "discountReason": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
               "discountTotal": {
                 "nullable": false,
+                "type": {
+                  "codecId": "pg/numeric@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 12,
+                    "scale": 2
+                  }
+                }
+              },
+              "discountType": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                },
+                "valueSet": {
+                  "entityKind": "enum",
+                  "entityName": "PosDiscountType",
+                  "namespaceId": "public",
+                  "plane": "domain"
+                }
+              },
+              "discountValue": {
+                "nullable": true,
                 "type": {
                   "codecId": "pg/numeric@1",
                   "kind": "scalar",
@@ -1581,6 +1731,13 @@
                   "entityName": "PaymentStatus",
                   "namespaceId": "public",
                   "plane": "domain"
+                }
+              },
+              "requestHash": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
                 }
               },
               "sellerId": {
@@ -1650,6 +1807,37 @@
                 },
                 "to": {
                   "model": "User",
+                  "namespace": "public"
+                }
+              },
+              "cashMovements": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "orderId"
+                  ]
+                },
+                "to": {
+                  "model": "CashMovement",
+                  "namespace": "public"
+                }
+              },
+              "cashSession": {
+                "cardinality": "N:1",
+                "nullable": true,
+                "on": {
+                  "localFields": [
+                    "cashSessionId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "CashSession",
                   "namespace": "public"
                 }
               },
@@ -1789,11 +1977,17 @@
                 "canceledAt": {
                   "column": "canceledAt"
                 },
+                "cashSessionId": {
+                  "column": "cashSessionId"
+                },
                 "cashierId": {
                   "column": "cashierId"
                 },
                 "channel": {
                   "column": "channel"
+                },
+                "completedAt": {
+                  "column": "completedAt"
                 },
                 "createdAt": {
                   "column": "createdAt"
@@ -1849,8 +2043,17 @@
                 "deliveryZoneId": {
                   "column": "deliveryZoneId"
                 },
+                "discountReason": {
+                  "column": "discountReason"
+                },
                 "discountTotal": {
                   "column": "discountTotal"
+                },
+                "discountType": {
+                  "column": "discountType"
+                },
+                "discountValue": {
+                  "column": "discountValue"
                 },
                 "id": {
                   "column": "id"
@@ -1863,6 +2066,9 @@
                 },
                 "paymentStatus": {
                   "column": "paymentStatus"
+                },
+                "requestHash": {
+                  "column": "requestHash"
                 },
                 "sellerId": {
                   "column": "sellerId"
@@ -1903,6 +2109,17 @@
                   "kind": "scalar"
                 }
               },
+              "listPrice": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/numeric@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 12,
+                    "scale": 2
+                  }
+                }
+              },
               "orderId": {
                 "nullable": false,
                 "type": {
@@ -1922,6 +2139,17 @@
                 "type": {
                   "codecId": "pg/text@1",
                   "kind": "scalar"
+                }
+              },
+              "promotionalPrice": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/numeric@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 12,
+                    "scale": 2
+                  }
                 }
               },
               "quantity": {
@@ -2024,6 +2252,9 @@
                 "id": {
                   "column": "id"
                 },
+                "listPrice": {
+                  "column": "listPrice"
+                },
                 "orderId": {
                   "column": "orderId"
                 },
@@ -2032,6 +2263,9 @@
                 },
                 "productName": {
                   "column": "productName"
+                },
+                "promotionalPrice": {
+                  "column": "promotionalPrice"
                 },
                 "quantity": {
                   "column": "quantity"
@@ -2363,6 +2597,22 @@
               }
             },
             "relations": {
+              "cashMovement": {
+                "cardinality": "1:1",
+                "nullable": true,
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "paymentId"
+                  ]
+                },
+                "to": {
+                  "model": "CashMovement",
+                  "namespace": "public"
+                }
+              },
               "order": {
                 "cardinality": "N:1",
                 "nullable": false,
@@ -2445,6 +2695,343 @@
               "table": "Payment"
             }
           },
+          "PosDiscountAuthorization": {
+            "fields": {
+              "approvalHash": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "authorizerId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "authorizerRole": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                },
+                "valueSet": {
+                  "entityKind": "enum",
+                  "entityName": "UserRole",
+                  "namespaceId": "public",
+                  "plane": "domain"
+                }
+              },
+              "cashSessionId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "createdAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "discountAmount": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/numeric@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 12,
+                    "scale": 2
+                  }
+                }
+              },
+              "discountReason": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "discountType": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                },
+                "valueSet": {
+                  "entityKind": "enum",
+                  "entityName": "PosDiscountType",
+                  "namespaceId": "public",
+                  "plane": "domain"
+                }
+              },
+              "discountValue": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/numeric@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 12,
+                    "scale": 2
+                  }
+                }
+              },
+              "expiresAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "heldSaleId": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "operatorId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "orderId": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "sellerId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "subtotal": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/numeric@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 12,
+                    "scale": 2
+                  }
+                }
+              },
+              "tokenHash": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "usedAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "usedFor": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                },
+                "valueSet": {
+                  "entityKind": "enum",
+                  "entityName": "PosAuthorizationUse",
+                  "namespaceId": "public",
+                  "plane": "domain"
+                }
+              }
+            },
+            "relations": {
+              "authorizer": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "authorizerId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "User",
+                  "namespace": "public"
+                }
+              },
+              "cashSession": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "cashSessionId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "CashSession",
+                  "namespace": "public"
+                }
+              },
+              "heldSale": {
+                "cardinality": "N:1",
+                "nullable": true,
+                "on": {
+                  "localFields": [
+                    "heldSaleId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "PosHeldSale",
+                  "namespace": "public"
+                }
+              },
+              "operator": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "operatorId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "User",
+                  "namespace": "public"
+                }
+              },
+              "order": {
+                "cardinality": "N:1",
+                "nullable": true,
+                "on": {
+                  "localFields": [
+                    "orderId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Order",
+                  "namespace": "public"
+                }
+              },
+              "seller": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "sellerId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "User",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "approvalHash": {
+                  "column": "approvalHash"
+                },
+                "authorizerId": {
+                  "column": "authorizerId"
+                },
+                "authorizerRole": {
+                  "column": "authorizerRole"
+                },
+                "cashSessionId": {
+                  "column": "cashSessionId"
+                },
+                "createdAt": {
+                  "column": "createdAt"
+                },
+                "discountAmount": {
+                  "column": "discountAmount"
+                },
+                "discountReason": {
+                  "column": "discountReason"
+                },
+                "discountType": {
+                  "column": "discountType"
+                },
+                "discountValue": {
+                  "column": "discountValue"
+                },
+                "expiresAt": {
+                  "column": "expiresAt"
+                },
+                "heldSaleId": {
+                  "column": "heldSaleId"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "operatorId": {
+                  "column": "operatorId"
+                },
+                "orderId": {
+                  "column": "orderId"
+                },
+                "sellerId": {
+                  "column": "sellerId"
+                },
+                "subtotal": {
+                  "column": "subtotal"
+                },
+                "tokenHash": {
+                  "column": "tokenHash"
+                },
+                "usedAt": {
+                  "column": "usedAt"
+                },
+                "usedFor": {
+                  "column": "usedFor"
+                }
+              },
+              "namespaceId": "public",
+              "table": "PosDiscountAuthorization"
+            }
+          },
           "PosHeldSale": {
             "fields": {
               "claimedAt": {
@@ -2489,6 +3076,13 @@
                 }
               },
               "customerPhone": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "discountReason": {
                 "nullable": true,
                 "type": {
                   "codecId": "pg/text@1",
@@ -2742,6 +3336,9 @@
                 },
                 "customerPhone": {
                   "column": "customerPhone"
+                },
+                "discountReason": {
+                  "column": "discountReason"
                 },
                 "discountType": {
                   "column": "discountType"
@@ -4300,8 +4897,8 @@
             "CashMovement": {
               "checks": [
                 {
-                  "expression": "\"type\" IN ('SUPPLY', 'WITHDRAWAL')",
-                  "name": "CashMovement_type_check_d163f325",
+                  "expression": "\"type\" IN ('SUPPLY', 'WITHDRAWAL', 'SALE')",
+                  "name": "CashMovement_type_check_835f17cc",
                   "prefix": "CashMovement_type_check"
                 },
                 {
@@ -4318,6 +4915,11 @@
                   "expression": "btrim(\"reason\") <> '' AND char_length(\"reason\") <= 500",
                   "name": "cash_movement_reason_valid_26874c4d",
                   "prefix": "cash_movement_reason_valid"
+                },
+                {
+                  "expression": "(\"type\" = 'SALE') = (\"orderId\" IS NOT NULL) AND (\"type\" = 'SALE') = (\"paymentId\" IS NOT NULL)",
+                  "name": "cash_movement_sale_link_1e30eec6",
+                  "prefix": "cash_movement_sale_link"
                 }
               ],
               "columns": {
@@ -4355,6 +4957,16 @@
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
                   "nullable": false
+                },
+                "orderId": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": true
+                },
+                "paymentId": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": true
                 },
                 "reason": {
                   "codecId": "pg/text@1",
@@ -4428,9 +5040,59 @@
                     "namespaceId": "public",
                     "tableName": "User"
                   }
+                },
+                {
+                  "index": {
+                    "name": "CashMovement_orderId_idx_d284871b"
+                  },
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "orderId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "CashMovement"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "Order"
+                  }
+                },
+                {
+                  "index": {
+                    "unique": [
+                      "paymentId"
+                    ]
+                  },
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "paymentId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "CashMovement"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "Payment"
+                  }
                 }
               ],
               "indexes": [
+                {
+                  "columns": [
+                    "orderId"
+                  ],
+                  "name": "CashMovement_orderId_idx_d284871b",
+                  "prefix": "CashMovement_orderId_idx",
+                  "unique": false
+                },
                 {
                   "columns": [
                     "sessionId",
@@ -4467,6 +5129,11 @@
                   "columns": [
                     "idempotencyKey"
                   ]
+                },
+                {
+                  "columns": [
+                    "paymentId"
+                  ]
                 }
               ]
             },
@@ -4476,6 +5143,11 @@
                   "expression": "\"status\" IN ('OPEN', 'CLOSED')",
                   "name": "CashSession_status_check_32214e16",
                   "prefix": "CashSession_status_check"
+                },
+                {
+                  "expression": "\"cashSalesTotal\" IS NULL OR (\"closedAt\" IS NOT NULL AND \"cashSalesTotal\" >= 0)",
+                  "name": "cash_session_cash_sales_valid_8cefebaf",
+                  "prefix": "cash_session_cash_sales_valid"
                 },
                 {
                   "expression": "(\"status\" = 'OPEN') = (\"closedAt\" IS NULL) AND (\"closedAt\" IS NULL) = (\"closedById\" IS NULL) AND (\"closedAt\" IS NULL) = (\"closingKey\" IS NULL) AND (\"closedAt\" IS NULL) = (\"closingHash\" IS NULL) AND (\"closedAt\" IS NULL) = (\"suppliesTotal\" IS NULL) AND (\"closedAt\" IS NULL) = (\"withdrawalsTotal\" IS NULL) AND (\"closedAt\" IS NULL) = (\"expectedAmount\" IS NULL) AND (\"closedAt\" IS NULL) = (\"countedAmount\" IS NULL) AND (\"closedAt\" IS NULL) = (\"difference\" IS NULL) AND (\"closedAt\" IS NULL) = (\"blindClose\" IS NULL)",
@@ -4488,8 +5160,8 @@
                   "prefix": "cash_session_closing_key_format"
                 },
                 {
-                  "expression": "\"closedAt\" IS NULL OR (\"suppliesTotal\" >= 0 AND \"withdrawalsTotal\" >= 0 AND \"countedAmount\" >= 0 AND \"expectedAmount\" >= 0 AND \"expectedAmount\" = \"openingAmount\" + \"suppliesTotal\" - \"withdrawalsTotal\" AND \"difference\" = \"countedAmount\" - \"expectedAmount\")",
-                  "name": "cash_session_closing_math_b63dcad3",
+                  "expression": "\"closedAt\" IS NULL OR (\"suppliesTotal\" >= 0 AND \"withdrawalsTotal\" >= 0 AND \"countedAmount\" >= 0 AND \"expectedAmount\" >= 0 AND \"expectedAmount\" = \"openingAmount\" + \"suppliesTotal\" + coalesce(\"cashSalesTotal\", 0) - \"withdrawalsTotal\" AND \"difference\" = \"countedAmount\" - \"expectedAmount\")",
+                  "name": "cash_session_closing_math_fb5d3574",
                   "prefix": "cash_session_closing_math"
                 },
                 {
@@ -4523,6 +5195,15 @@
                   "codecId": "pg/bool@1",
                   "dataType": "pg/bool",
                   "nullable": true
+                },
+                "cashSalesTotal": {
+                  "codecId": "pg/numeric@1",
+                  "dataType": "pg/numeric",
+                  "nullable": true,
+                  "typeParams": {
+                    "precision": 12,
+                    "scale": 2
+                  }
                 },
                 "closedAt": {
                   "codecId": "pg/timestamptz-date@1",
@@ -5173,6 +5854,11 @@
                   "prefix": "Order_deliveryStatus_check"
                 },
                 {
+                  "expression": "\"discountType\" IN ('PERCENT', 'AMOUNT')",
+                  "name": "Order_discountType_check_16f73533",
+                  "prefix": "Order_discountType_check"
+                },
+                {
                   "expression": "\"paymentStatus\" IN ('UNPAID', 'PARTIALLY_PAID', 'PAID', 'REFUNDED')",
                   "name": "Order_paymentStatus_check_ad5a6e53",
                   "prefix": "Order_paymentStatus_check"
@@ -5208,6 +5894,21 @@
                   "prefix": "order_delivery_state_uf"
                 },
                 {
+                  "expression": "(\"discountType\" IS NULL) = (\"discountValue\" IS NULL) AND (\"discountValue\" IS NULL OR \"discountValue\" > 0) AND (\"discountType\" IS DISTINCT FROM 'PERCENT' OR \"discountValue\" <= 100) AND (\"cashSessionId\" IS NULL OR (\"discountType\" IS NULL) = (\"discountTotal\" = 0))",
+                  "name": "order_discount_input_valid_69f9cc39",
+                  "prefix": "order_discount_input_valid"
+                },
+                {
+                  "expression": "(\"discountReason\" IS NULL OR (btrim(\"discountReason\") <> '' AND char_length(\"discountReason\") <= 500)) AND (\"cashSessionId\" IS NULL OR \"discountTotal\" * 5 <= \"subtotal\" OR \"discountReason\" IS NOT NULL)",
+                  "name": "order_discount_reason_valid_3a9d9729",
+                  "prefix": "order_discount_reason_valid"
+                },
+                {
+                  "expression": "\"cashSessionId\" IS NULL OR (\"channel\" = 'PDV' AND \"cashierId\" IS NOT NULL AND \"sellerId\" IS NOT NULL AND \"completedAt\" IS NOT NULL AND \"requestHash\" ~ '^[0-9a-f]{64}$' AND \"discountTotal\" <= \"subtotal\" AND \"total\" = \"subtotal\" - \"discountTotal\")",
+                  "name": "order_pdv_sale_consistent_285313e6",
+                  "prefix": "order_pdv_sale_consistent"
+                },
+                {
                   "expression": "\"channel\" = 'PDV' OR (\"customerName\" IS NOT NULL AND btrim(\"customerName\") <> '' AND \"customerPhone\" IS NOT NULL AND btrim(\"customerPhone\") <> '')",
                   "name": "order_remote_requires_buyer_contact_e9a3a826",
                   "prefix": "order_remote_requires_buyer_contact"
@@ -5240,6 +5941,11 @@
                     "precision": 3
                   }
                 },
+                "cashSessionId": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": true
+                },
                 "cashierId": {
                   "codecId": "pg/int4@1",
                   "dataType": "pg/int4",
@@ -5254,6 +5960,14 @@
                     "entityName": "SalesChannel",
                     "namespaceId": "public",
                     "plane": "storage"
+                  }
+                },
+                "completedAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": true,
+                  "typeParams": {
+                    "precision": 3
                   }
                 },
                 "createdAt": {
@@ -5390,6 +6104,11 @@
                   "dataType": "pg/int4",
                   "nullable": true
                 },
+                "discountReason": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
                 "discountTotal": {
                   "codecId": "pg/numeric@1",
                   "dataType": "pg/numeric",
@@ -5398,6 +6117,26 @@
                     "value": "0.00"
                   },
                   "nullable": false,
+                  "typeParams": {
+                    "precision": 12,
+                    "scale": 2
+                  }
+                },
+                "discountType": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true,
+                  "valueSet": {
+                    "entityKind": "valueSet",
+                    "entityName": "PosDiscountType",
+                    "namespaceId": "public",
+                    "plane": "storage"
+                  }
+                },
+                "discountValue": {
+                  "codecId": "pg/numeric@1",
+                  "dataType": "pg/numeric",
+                  "nullable": true,
                   "typeParams": {
                     "precision": 12,
                     "scale": 2
@@ -5436,6 +6175,11 @@
                     "namespaceId": "public",
                     "plane": "storage"
                   }
+                },
+                "requestHash": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
                 },
                 "sellerId": {
                   "codecId": "pg/int4@1",
@@ -5588,6 +6332,26 @@
                     "namespaceId": "public",
                     "tableName": "DeliveryZone"
                   }
+                },
+                {
+                  "index": {
+                    "name": "Order_cashSessionId_idx_8e4e935f"
+                  },
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "cashSessionId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "Order"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "CashSession"
+                  }
                 }
               ],
               "indexes": [
@@ -5597,6 +6361,14 @@
                   ],
                   "name": "Order_acceptedById_idx_718fa3c6",
                   "prefix": "Order_acceptedById_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "cashSessionId"
+                  ],
+                  "name": "Order_cashSessionId_idx_8e4e935f",
+                  "prefix": "Order_cashSessionId_idx",
                   "unique": false
                 },
                 {
@@ -5614,6 +6386,14 @@
                   ],
                   "name": "Order_channel_createdAt_idx_b5828ecb",
                   "prefix": "Order_channel_createdAt_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "completedAt"
+                  ],
+                  "name": "Order_completedAt_idx_1f655b9e",
+                  "prefix": "Order_completedAt_idx",
                   "unique": false
                 },
                 {
@@ -5687,6 +6467,11 @@
                   "prefix": "OrderItem_type_check"
                 },
                 {
+                  "expression": "(\"listPrice\" IS NULL OR \"listPrice\" >= \"unitPrice\") AND (\"promotionalPrice\" IS NULL OR (\"listPrice\" IS NOT NULL AND \"promotionalPrice\" = \"unitPrice\" AND \"promotionalPrice\" < \"listPrice\"))",
+                  "name": "order_item_list_price_valid_a61021fe",
+                  "prefix": "order_item_list_price_valid"
+                },
+                {
                   "expression": "\"unitPrice\" >= 0 AND \"totalPrice\" >= 0",
                   "name": "order_item_prices_non_negative_56809b5f",
                   "prefix": "order_item_prices_non_negative"
@@ -5719,6 +6504,15 @@
                   },
                   "nullable": false
                 },
+                "listPrice": {
+                  "codecId": "pg/numeric@1",
+                  "dataType": "pg/numeric",
+                  "nullable": true,
+                  "typeParams": {
+                    "precision": 12,
+                    "scale": 2
+                  }
+                },
                 "orderId": {
                   "codecId": "pg/int4@1",
                   "dataType": "pg/int4",
@@ -5733,6 +6527,15 @@
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
                   "nullable": false
+                },
+                "promotionalPrice": {
+                  "codecId": "pg/numeric@1",
+                  "dataType": "pg/numeric",
+                  "nullable": true,
+                  "typeParams": {
+                    "precision": 12,
+                    "scale": 2
+                  }
                 },
                 "quantity": {
                   "codecId": "pg/int4@1",
@@ -6046,6 +6849,16 @@
                   "prefix": "payment_change_non_negative"
                 },
                 {
+                  "expression": "\"status\" <> 'CONFIRMED' OR \"paidAt\" IS NOT NULL",
+                  "name": "payment_confirmed_paid_at_9302a125",
+                  "prefix": "payment_confirmed_paid_at"
+                },
+                {
+                  "expression": "\"externalId\" IS NULL OR (\"method\" <> 'CASH' AND btrim(\"externalId\") <> '' AND char_length(\"externalId\") <= 60 AND \"externalId\" !~ '[0-9]{13,}')",
+                  "name": "payment_external_id_valid_f04f1317",
+                  "prefix": "payment_external_id_valid"
+                },
+                {
                   "expression": "\"installments\" >= 1 AND (\"method\" = 'CREDIT' OR \"installments\" = 1)",
                   "name": "payment_installments_1b767de6",
                   "prefix": "payment_installments"
@@ -6262,6 +7075,396 @@
                 }
               ]
             },
+            "PosDiscountAuthorization": {
+              "checks": [
+                {
+                  "expression": "\"authorizerRole\" IN ('OWNER', 'MANAGER', 'SELLER')",
+                  "name": "PosDiscountAuthorization_authorizerRole_check_1f4db583",
+                  "prefix": "PosDiscountAuthorization_authorizerRole_check"
+                },
+                {
+                  "expression": "\"discountType\" IN ('PERCENT', 'AMOUNT')",
+                  "name": "PosDiscountAuthorization_discountType_check_16f73533",
+                  "prefix": "PosDiscountAuthorization_discountType_check"
+                },
+                {
+                  "expression": "\"usedFor\" IN ('SALE', 'HELD_SALE')",
+                  "name": "PosDiscountAuthorization_usedFor_check_eafa6ee4",
+                  "prefix": "PosDiscountAuthorization_usedFor_check"
+                },
+                {
+                  "expression": "\"discountAmount\" * 5 <= \"subtotal\" OR (\"authorizerRole\" = 'OWNER' AND \"discountReason\" IS NOT NULL)",
+                  "name": "pos_authorization_above_manager_limit_57cd2554",
+                  "prefix": "pos_authorization_above_manager_limit"
+                },
+                {
+                  "expression": "\"authorizerRole\" IN ('OWNER', 'MANAGER') AND \"authorizerId\" <> \"operatorId\"",
+                  "name": "pos_authorization_authorizer_valid_ac7a7cf2",
+                  "prefix": "pos_authorization_authorizer_valid"
+                },
+                {
+                  "expression": "\"discountValue\" > 0 AND (\"discountType\" <> 'PERCENT' OR \"discountValue\" <= 100) AND \"discountAmount\" > 0 AND \"discountAmount\" <= \"subtotal\"",
+                  "name": "pos_authorization_discount_valid_9670eda2",
+                  "prefix": "pos_authorization_discount_valid"
+                },
+                {
+                  "expression": "\"expiresAt\" > \"createdAt\" AND \"expiresAt\" <= \"createdAt\" + interval '2 minutes'",
+                  "name": "pos_authorization_expiry_window_9401596f",
+                  "prefix": "pos_authorization_expiry_window"
+                },
+                {
+                  "expression": "\"tokenHash\" ~ '^[0-9a-f]{64}$' AND \"approvalHash\" ~ '^[0-9a-f]{64}$'",
+                  "name": "pos_authorization_hash_format_007fd8c2",
+                  "prefix": "pos_authorization_hash_format"
+                },
+                {
+                  "expression": "\"discountReason\" IS NULL OR (btrim(\"discountReason\") <> '' AND char_length(\"discountReason\") <= 500)",
+                  "name": "pos_authorization_reason_valid_33e4ba0e",
+                  "prefix": "pos_authorization_reason_valid"
+                },
+                {
+                  "expression": "(\"usedAt\" IS NULL) = (\"usedFor\" IS NULL) AND (\"usedFor\" = 'SALE') = (\"orderId\" IS NOT NULL) AND (\"usedFor\" = 'HELD_SALE') = (\"heldSaleId\" IS NOT NULL) AND (\"usedAt\" IS NULL OR \"usedAt\" <= \"expiresAt\")",
+                  "name": "pos_authorization_use_consistent_40211070",
+                  "prefix": "pos_authorization_use_consistent"
+                }
+              ],
+              "columns": {
+                "approvalHash": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "authorizerId": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                },
+                "authorizerRole": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false,
+                  "valueSet": {
+                    "entityKind": "valueSet",
+                    "entityName": "UserRole",
+                    "namespaceId": "public",
+                    "plane": "storage"
+                  }
+                },
+                "cashSessionId": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                },
+                "createdAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "discountAmount": {
+                  "codecId": "pg/numeric@1",
+                  "dataType": "pg/numeric",
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 12,
+                    "scale": 2
+                  }
+                },
+                "discountReason": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
+                "discountType": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false,
+                  "valueSet": {
+                    "entityKind": "valueSet",
+                    "entityName": "PosDiscountType",
+                    "namespaceId": "public",
+                    "plane": "storage"
+                  }
+                },
+                "discountValue": {
+                  "codecId": "pg/numeric@1",
+                  "dataType": "pg/numeric",
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 12,
+                    "scale": 2
+                  }
+                },
+                "expiresAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "heldSaleId": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": true
+                },
+                "id": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "default": {
+                    "expression": "autoincrement()",
+                    "kind": "function"
+                  },
+                  "nullable": false
+                },
+                "operatorId": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                },
+                "orderId": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": true
+                },
+                "sellerId": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                },
+                "subtotal": {
+                  "codecId": "pg/numeric@1",
+                  "dataType": "pg/numeric",
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 12,
+                    "scale": 2
+                  }
+                },
+                "tokenHash": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "usedAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": true,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "usedFor": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true,
+                  "valueSet": {
+                    "entityKind": "valueSet",
+                    "entityName": "PosAuthorizationUse",
+                    "namespaceId": "public",
+                    "plane": "storage"
+                  }
+                }
+              },
+              "foreignKeys": [
+                {
+                  "index": {
+                    "name": "PosDiscountAuthorization_operatorId_idx_a95ad064"
+                  },
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "operatorId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "PosDiscountAuthorization"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "User"
+                  }
+                },
+                {
+                  "index": {
+                    "name": "PosDiscountAuthorization_authorizerId_idx_044e6c37"
+                  },
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "authorizerId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "PosDiscountAuthorization"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "User"
+                  }
+                },
+                {
+                  "index": {
+                    "name": "PosDiscountAuthorization_sellerId_idx_d71255f2"
+                  },
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "sellerId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "PosDiscountAuthorization"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "User"
+                  }
+                },
+                {
+                  "index": {
+                    "name": "PosDiscountAuthorization_cashSessionId_idx_8e4e935f"
+                  },
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "cashSessionId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "PosDiscountAuthorization"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "CashSession"
+                  }
+                },
+                {
+                  "index": {
+                    "unique": [
+                      "orderId"
+                    ]
+                  },
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "orderId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "PosDiscountAuthorization"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "Order"
+                  }
+                },
+                {
+                  "index": {
+                    "name": "PosDiscountAuthorization_heldSaleId_idx_0105090d"
+                  },
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "heldSaleId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "PosDiscountAuthorization"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "PosHeldSale"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "authorizerId"
+                  ],
+                  "name": "PosDiscountAuthorization_authorizerId_idx_044e6c37",
+                  "prefix": "PosDiscountAuthorization_authorizerId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "cashSessionId"
+                  ],
+                  "name": "PosDiscountAuthorization_cashSessionId_idx_8e4e935f",
+                  "prefix": "PosDiscountAuthorization_cashSessionId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "heldSaleId"
+                  ],
+                  "name": "PosDiscountAuthorization_heldSaleId_idx_0105090d",
+                  "prefix": "PosDiscountAuthorization_heldSaleId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "operatorId",
+                    "createdAt"
+                  ],
+                  "name": "PosDiscountAuthorization_operatorId_createdAt_idx_260173cc",
+                  "prefix": "PosDiscountAuthorization_operatorId_createdAt_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "operatorId"
+                  ],
+                  "name": "PosDiscountAuthorization_operatorId_idx_a95ad064",
+                  "prefix": "PosDiscountAuthorization_operatorId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "sellerId"
+                  ],
+                  "name": "PosDiscountAuthorization_sellerId_idx_d71255f2",
+                  "prefix": "PosDiscountAuthorization_sellerId_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": [
+                {
+                  "columns": [
+                    "tokenHash"
+                  ]
+                },
+                {
+                  "columns": [
+                    "orderId"
+                  ]
+                }
+              ]
+            },
             "PosHeldSale": {
               "checks": [
                 {
@@ -6288,6 +7491,11 @@
                   "expression": "(\"customerName\" IS NULL OR (btrim(\"customerName\") <> '' AND char_length(\"customerName\") <= 120)) AND (\"customerPhone\" IS NULL OR \"customerPhone\" ~ '^[0-9]{10,13}$')",
                   "name": "pos_held_sale_customer_valid_43f57b2d",
                   "prefix": "pos_held_sale_customer_valid"
+                },
+                {
+                  "expression": "\"discountReason\" IS NULL OR (\"discountType\" IS NOT NULL AND btrim(\"discountReason\") <> '' AND char_length(\"discountReason\") <= 500)",
+                  "name": "pos_held_sale_discount_reason_valid_cb6640a0",
+                  "prefix": "pos_held_sale_discount_reason_valid"
                 },
                 {
                   "expression": "(\"discountType\" IS NULL) = (\"discountValue\" IS NULL) AND (\"discountValue\" IS NULL OR \"discountValue\" > 0) AND (\"discountType\" IS DISTINCT FROM 'PERCENT' OR \"discountValue\" <= 100)",
@@ -6362,6 +7570,11 @@
                   "nullable": true
                 },
                 "customerPhone": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
+                "discountReason": {
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
                   "nullable": true
@@ -8304,7 +9517,8 @@
               "kind": "valueSet",
               "values": [
                 "SUPPLY",
-                "WITHDRAWAL"
+                "WITHDRAWAL",
+                "SALE"
               ]
             },
             "CashSessionStatus": {
@@ -8386,6 +9600,13 @@
                 "PARTIALLY_PAID",
                 "PAID",
                 "REFUNDED"
+              ]
+            },
+            "PosAuthorizationUse": {
+              "kind": "valueSet",
+              "values": [
+                "SALE",
+                "HELD_SALE"
               ]
             },
             "PosDiscountType": {
@@ -8484,7 +9705,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "0b999e5304fa2ad0fd91115ccd18e2d7956354854fdbd670ead0648d97a0a32d"
+    "storageHash": "29594fd1c40c66dbc285d986a50724ae6e2ea84d167d5dd9f2e7a9e1c6a63958"
   },
   "execution": {
     "executionHash": "b981c13fd57eeb1f99971b46443bf65a1e1ab5ca6e8737d4ef9ff8449862700d",

@@ -82,6 +82,17 @@ const LABELS: Record<string, string> = {
   amount: 'Valor',
   countedAmount: 'Valor contado',
   result: 'Resultado',
+  authorization: 'Autorização',
+  token: 'Token da autorização',
+  cashSessionId: 'Caixa',
+  payments: 'Pagamentos',
+  method: 'Forma de pagamento',
+  installments: 'Parcelas',
+  confirmed: 'Confirmação do pagamento',
+  reference: 'Referência da transação',
+  expectedFingerprint: 'Conferência da venda',
+  expectedTotal: 'Total conferido',
+  operatorId: 'Operador',
 };
 
 export const fieldLabel = (property: string) => LABELS[property] ?? property;
@@ -111,4 +122,17 @@ export const IsIn = (values: readonly unknown[], opts?: ValidationOptions) =>
   cv.IsIn(values as unknown[], withMessage((l) => `${l}: valor inválido. Opções: ${values.join(', ')}.`, opts));
 export const Matches = (pattern: RegExp, opts?: ValidationOptions) =>
   cv.Matches(pattern, withMessage((l) => `${l}: formato inválido.`, opts));
+
+/** Largest value of an `int4` column (every id): above it PostgreSQL fails with an overflow (HTTP 500). */
+export const MAX_ID = 2_147_483_647;
+
+/** A day that exists (YYYY-MM-DD): the format alone accepts 2026-02-31, which PostgreSQL refuses (HTTP 500). */
+export function isCalendarDate(value: unknown): boolean {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value) || value.startsWith('0000')) return false;
+  const d = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().startsWith(value);
+}
+export const IsCalendarDate = (opts?: ValidationOptions) =>
+  cv.ValidateBy({ name: 'isCalendarDate', validator: { validate: isCalendarDate } }, withMessage((l) => `${l}: informe uma data existente no formato AAAA-MM-DD.`, opts));
+
 export const IsISO8601 = (opts?: ValidationOptions) => cv.IsISO8601({}, withMessage((l) => `${l}: informe uma data válida.`, opts));

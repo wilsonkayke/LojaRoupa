@@ -80,7 +80,7 @@ export default function Testimonials() {
 
               {/* Depoimento */}
               <p className="min-h-[120px] text-base leading-7 text-white/70">
-                "{testimonial.text}"
+                &quot;{testimonial.text}&quot;
               </p>
 
               {/* Usuário */}

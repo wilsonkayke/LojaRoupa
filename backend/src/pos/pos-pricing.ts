@@ -10,10 +10,14 @@
  *   both) can never get past the limit. Percentage discounts are rounded
  *   DOWN to the cent: "5%" never yields more than 5%.
  * - The limit belongs to the AUTHENTICATED operator (session), never to the
- *   seller selected for the sale.
+ *   seller selected for the sale. Above it, a manager authorization in the
+ *   PDV (pos-authorization.service) evaluates the same discount with the
+ *   AUTHORIZER's limit: SELLER 5%, MANAGER 20%, OWNER 100%.
+ * - Above 20% of the subtotal a justification is always required (whoever
+ *   grants it), and only an OWNER may grant it.
  */
 import type { Role } from '../auth/auth.types.js';
-import { MONEY_PATTERN } from '../catalog/shared/money.js';
+import { MAX_MONEY_LABEL, MONEY_PATTERN, withinMoneyRange } from '../catalog/shared/money.js';
 
 export type DiscountType = 'PERCENT' | 'AMOUNT';
 
@@ -21,10 +25,26 @@ export interface DiscountInput {
   type: DiscountType;
   /** Decimal string: "5", "7.5", "12.30". */
   value: string;
+  /** Justification (required above 20% of the subtotal). */
+  reason?: string | null;
 }
 
 /** Largest discount (percent of the subtotal) each role may grant without authorization. */
-export const DISCOUNT_LIMIT_PERCENT: Record<Role, number> = { OWNER: 100, MANAGER: 100, SELLER: 5 };
+export const DISCOUNT_LIMIT_PERCENT: Record<Role, number> = { OWNER: 100, MANAGER: 20, SELLER: 5 };
+/** Above this share of the subtotal (percent) the discount needs a justification. */
+export const DISCOUNT_REASON_PERCENT = 20;
+export const DISCOUNT_REASON_MAX = 500;
+
+/** Normalized justification: inner whitespace collapsed; null when blank. */
+export function normalizeReason(value: string | null | undefined): string | null {
+  return value ? value.replace(/\s+/g, ' ').trim() || null : null;
+}
+
+/** Smallest role whose limit covers `amount` of `subtotal` (exact, no rounding). */
+export function minimumRoleFor(amountCents: bigint, subtotalCents: bigint): Role {
+  for (const role of ['SELLER', 'MANAGER', 'OWNER'] as const) if (amountCents * 10_000n <= subtotalCents * limitBp(role)) return role;
+  return 'OWNER';
+}
 
 /** Basis points (1% = 100) for exact comparisons. */
 const limitBp = (role: Role) => BigInt(DISCOUNT_LIMIT_PERCENT[role] * 100);
@@ -64,26 +84,45 @@ export type DiscountErrorCode =
   | 'DISCOUNT_INVALID'
   | 'DISCOUNT_EXCEEDS_SUBTOTAL'
   | 'DISCOUNT_REQUIRES_AUTHORIZATION'
+  | 'DISCOUNT_REASON_REQUIRED'
   | 'DISCOUNT_WITHOUT_ITEMS';
 
 export interface DiscountResult {
   type: DiscountType;
   value: string;
+  reason: string | null;
   amountCents: bigint;
+  /** Amount the discount would have, even when refused (0 when the input itself is invalid). */
+  requestedCents: bigint;
+  /** DISCOUNT_REQUIRES_AUTHORIZATION: smallest role able to authorize it. */
+  requiredRole: Role | null;
   /** Effective share of the subtotal, in basis points, rounded up (conservative for the limit display). */
   percentBp: bigint;
   error: { code: DiscountErrorCode; message: string } | null;
 }
 
-/** Applies the discount rules. With an error, amountCents is 0 (nothing is discounted). */
+export const ROLE_TEXT: Record<Role, string> = { OWNER: 'proprietário', MANAGER: 'gerente', SELLER: 'vendedor' };
+
+/**
+ * Applies the discount rules with the limit of `role` (the operator's, or the
+ * authorizer's once an authorization was verified). With an error,
+ * amountCents is 0 (nothing is discounted).
+ */
 export function evaluateDiscount(subtotalCents: bigint, input: DiscountInput, role: Role): DiscountResult {
+  const reason = normalizeReason(input.reason);
+  let requestedCents = 0n;
+  let requiredRole: Role | null = null;
   const fail = (code: DiscountErrorCode, message: string): DiscountResult => ({
     type: input.type,
     value: input.value,
+    reason,
     amountCents: 0n,
+    requestedCents,
+    requiredRole,
     percentBp: 0n,
     error: { code, message },
   });
+  if (reason && reason.length > DISCOUNT_REASON_MAX) return fail('DISCOUNT_INVALID', `A justificativa do desconto deve ter no máximo ${DISCOUNT_REASON_MAX} caracteres.`);
 
   let amount: bigint;
   if (input.type === 'PERCENT') {
@@ -100,20 +139,44 @@ export function evaluateDiscount(subtotalCents: bigint, input: DiscountInput, ro
 
   if (subtotalCents <= 0n) return fail('DISCOUNT_WITHOUT_ITEMS', 'Adicione itens antes de aplicar desconto.');
   if (amount > subtotalCents) return fail('DISCOUNT_EXCEEDS_SUBTOTAL', 'O desconto não pode ser maior que o subtotal da venda.');
+  if (amount === 0n) return fail('DISCOUNT_INVALID', 'O desconto resulta em menos de um centavo.');
+  requestedCents = amount;
   // amount / subtotal <= limit  ⇔  amount × 10000 <= subtotal × limitBp (exact, no rounding).
   if (amount * 10_000n > subtotalCents * limitBp(role)) {
+    requiredRole = minimumRoleFor(amount, subtotalCents);
     return fail(
       'DISCOUNT_REQUIRES_AUTHORIZATION',
-      `Descontos acima de ${DISCOUNT_LIMIT_PERCENT[role]}% exigem autorização gerencial. A autorização no PDV será disponibilizada em uma próxima etapa.`,
+      requiredRole === 'OWNER'
+        ? `Descontos acima de ${DISCOUNT_LIMIT_PERCENT.MANAGER}% exigem autorização do proprietário.`
+        : `Descontos acima de ${DISCOUNT_LIMIT_PERCENT[role]}% exigem autorização de um gerente ou do proprietário.`,
     );
   }
-  if (amount === 0n) return fail('DISCOUNT_INVALID', 'O desconto resulta em menos de um centavo.');
+
+  // amount / subtotal > 20%  ⇔  amount × 5 > subtotal (exact).
+  if (amount * 5n > subtotalCents && !reason) {
+    return fail('DISCOUNT_REASON_REQUIRED', `Descontos acima de ${DISCOUNT_REASON_PERCENT}% exigem justificativa.`);
+  }
 
   const percentBp = (amount * 10_000n + subtotalCents - 1n) / subtotalCents; // ceil
-  return { type: input.type, value: input.value, amountCents: amount, percentBp, error: null };
+  return { type: input.type, value: input.value, reason, amountCents: amount, requestedCents, requiredRole: null, percentBp, error: null };
 }
 
 /** Sums SKU needs (variantId → quantity) across cart lines; kits contribute their components. */
+/**
+ * Money limits of a cart (Numeric(12, 2), quantity × price already in cents):
+ * one message per line — the line total itself out of range, or the running
+ * cart total out of range from that line on — or null when it fits.
+ */
+export function moneyLimitIssues(lineTotalsCents: readonly bigint[]): (string | null)[] {
+  let running = 0n;
+  return lineTotalsCents.map((t) => {
+    running += t;
+    if (!withinMoneyRange(t)) return `O valor deste item ultrapassa o limite de ${MAX_MONEY_LABEL} por venda. Reduza a quantidade.`;
+    if (!withinMoneyRange(running)) return `O total da venda ultrapassa o limite de ${MAX_MONEY_LABEL}. Divida a venda ou reduza as quantidades.`;
+    return null;
+  });
+}
+
 export function aggregateNeeds(parts: readonly { variantId: number; quantity: number }[]): Map<number, number> {
   const needs = new Map<number, number>();
   for (const p of parts) needs.set(p.variantId, (needs.get(p.variantId) ?? 0) + p.quantity);

@@ -394,6 +394,20 @@ model Order {
   reservations      StockReservation[]
   printJobs         PrintJob[]
   canceledAt        DateTime?
+
+  // Venda presencial concluída no PDV (cashSessionId preenchido): caixa
+  // efetivamente usado, hash do pedido normalizado (idempotência), desconto
+  // único como informado (tipo, valor, justificativa) e momento da conclusão.
+  // Histórico imutável (gatilho order_pdv_sale_guard); cancelamentos futuros
+  // mudam apenas status/paymentStatus/canceledAt.
+  cashSessionId     Int?
+  cashSession       CashSession?   @relation(fields: [cashSessionId], references: [id], onDelete: Restrict)
+  requestHash       String?
+  discountType      PosDiscountType?
+  discountValue     Money?
+  discountReason    String?
+  completedAt       DateTime?
+  cashMovements     CashMovement[]
   +Timestamps
 
   @@index([channel, createdAt])
@@ -402,7 +416,16 @@ model Order {
   @@index([customerId])
   @@index([customerPhone])
   @@index([sellerId])
+  @@index([cashSessionId])
+  @@index([cashierId])
+  @@index([completedAt])
   @@check(expression: sql`"subtotal" >= 0 AND "discountTotal" >= 0 AND "total" >= 0`, name: "order_totals_non_negative")
+  // Venda do PDV: canal PDV, operador, caixa, hash, conclusão e total = subtotal − desconto (desconto ≤ subtotal).
+  @@check(expression: sql`"cashSessionId" IS NULL OR ("channel" = 'PDV' AND "cashierId" IS NOT NULL AND "sellerId" IS NOT NULL AND "completedAt" IS NOT NULL AND "requestHash" ~ '^[0-9a-f]{64}$' AND "discountTotal" <= "subtotal" AND "total" = "subtotal" - "discountTotal")`, name: "order_pdv_sale_consistent")
+  // Desconto informado: tipo e valor juntos; valor > 0; percentual até 100; desconto registrado só com tipo.
+  @@check(expression: sql`("discountType" IS NULL) = ("discountValue" IS NULL) AND ("discountValue" IS NULL OR "discountValue" > 0) AND ("discountType" IS DISTINCT FROM 'PERCENT' OR "discountValue" <= 100) AND ("cashSessionId" IS NULL OR ("discountType" IS NULL) = ("discountTotal" = 0))`, name: "order_discount_input_valid")
+  // Desconto acima de 20% do subtotal sempre justificado (comparação exata: d > s/5 ⇔ 5d > s).
+  @@check(expression: sql`("discountReason" IS NULL OR (btrim("discountReason") <> '' AND char_length("discountReason") <= 500)) AND ("cashSessionId" IS NULL OR "discountTotal" * 5 <= "subtotal" OR "discountReason" IS NOT NULL)`, name: "order_discount_reason_valid")
   @@check(expression: sql`"deliveryFee" IS NULL OR "deliveryFee" >= 0`, name: "order_delivery_fee_non_negative")
   // SITE/WHATSAPP: nome e telefone obrigatórios e não vazios. PDV pode ser anônimo.
   @@check(expression: sql`"channel" = 'PDV' OR ("customerName" IS NOT NULL AND btrim("customerName") <> '' AND "customerPhone" IS NOT NULL AND btrim("customerPhone") <> '')`, name: "order_remote_requires_buyer_contact")
@@ -423,6 +446,9 @@ model OrderItem {
   quantity      Int
   unitPrice     Money
   totalPrice    Money
+  // Preço de tabela e promocional vigentes na venda (histórico; NULL em linhas antigas).
+  listPrice        Money?
+  promotionalPrice Money?
   productName   String
   orderId       Int
   order         Order         @relation(fields: [orderId], references: [id], onDelete: Restrict)
@@ -435,6 +461,7 @@ model OrderItem {
   @@index([productId])
   @@check(expression: sql`"quantity" > 0`, name: "order_item_quantity_positive")
   @@check(expression: sql`"unitPrice" >= 0 AND "totalPrice" >= 0`, name: "order_item_prices_non_negative")
+  @@check(expression: sql`("listPrice" IS NULL OR "listPrice" >= "unitPrice") AND ("promotionalPrice" IS NULL OR ("listPrice" IS NOT NULL AND "promotionalPrice" = "unitPrice" AND "promotionalPrice" < "listPrice"))`, name: "order_item_list_price_valid")
 }
 
 // Variação efetivamente vendida dentro de uma linha (1 para SIMPLE; 1 por
@@ -598,6 +625,7 @@ model Payment {
   order          Order               @relation(fields: [orderId], references: [id], onDelete: Restrict)
   receivedById   Int?
   receivedBy     User?               @relation(fields: [receivedById], references: [id], onDelete: Restrict)
+  cashMovement   CashMovement?
   +Timestamps
 
   @@index([orderId])
@@ -606,6 +634,9 @@ model Payment {
   @@check(expression: sql`"changeAmount" >= 0`, name: "payment_change_non_negative")
   @@check(expression: sql`("method" = 'CASH' AND "receivedAmount" IS NOT NULL AND "receivedAmount" >= "amount" AND "changeAmount" = "receivedAmount" - "amount") OR ("method" <> 'CASH' AND "changeAmount" = 0)`, name: "payment_cash_change")
   @@check(expression: sql`"installments" >= 1 AND ("method" = 'CREDIT' OR "installments" = 1)`, name: "payment_installments")
+  // Referência opcional da transação (Pix/maquininha): curta, sem dado sensível de cartão; nunca em dinheiro.
+  @@check(expression: sql`"externalId" IS NULL OR ("method" <> 'CASH' AND btrim("externalId") <> '' AND char_length("externalId") <= 60 AND "externalId" !~ '[0-9]{13,}')`, name: "payment_external_id_valid")
+  @@check(expression: sql`"status" <> 'CONFIRMED' OR "paidAt" IS NOT NULL`, name: "payment_confirmed_paid_at")
 }
 
 // -----------------------------------------------------------------------------
@@ -668,6 +699,9 @@ model PosHeldSale {
   customerPhone  String?
   discountType   PosDiscountType?
   discountValue  Money?
+  // Justificativa do desconto (acima de 20%). A autorização gerencial NUNCA é
+  // guardada aqui: ao recuperar, um desconto acima do limite exige nova autorização.
+  discountReason String?
   items          String
   itemCount      Int
   pieceCount     Int
@@ -685,6 +719,7 @@ model PosHeldSale {
   @@check(expression: sql`"resumeKey" IS NULL OR "resumeKey" ~ '^[A-Za-z0-9_-]{16,100}$'`, name: "pos_held_sale_resume_key_format")
   @@check(expression: sql`("discountType" IS NULL) = ("discountValue" IS NULL) AND ("discountValue" IS NULL OR "discountValue" > 0) AND ("discountType" IS DISTINCT FROM 'PERCENT' OR "discountValue" <= 100)`, name: "pos_held_sale_discount_valid")
   @@check(expression: sql`"subtotal" >= 0 AND "total" >= 0 AND "total" <= "subtotal"`, name: "pos_held_sale_totals_valid")
+  @@check(expression: sql`"discountReason" IS NULL OR ("discountType" IS NOT NULL AND btrim("discountReason") <> '' AND char_length("discountReason") <= 500)`, name: "pos_held_sale_discount_reason_valid")
   @@check(expression: sql`"itemCount" > 0 AND "pieceCount" >= "itemCount"`, name: "pos_held_sale_counts_positive")
   @@check(expression: sql`json_typeof("items"::json) = 'array'`, name: "pos_held_sale_items_array")
   @@check(expression: sql`("customerName" IS NULL OR (btrim("customerName") <> '' AND char_length("customerName") <= 120)) AND ("customerPhone" IS NULL OR "customerPhone" ~ '^[0-9]{10,13}$')`, name: "pos_held_sale_customer_valid")
@@ -708,6 +743,8 @@ enum CashMovementType {
   @@type("pg/text@1")
   SUPPLY     = "SUPPLY"
   WITHDRAWAL = "WITHDRAWAL"
+  // Recebimento LÍQUIDO em dinheiro de uma venda do PDV (valor aplicado, já sem o troco).
+  SALE       = "SALE"
 }
 
 // Sessão de caixa da loja. Um único caixa aberto por vez (índice único
@@ -737,6 +774,9 @@ model CashSession {
   closingHash      String?
   suppliesTotal    Money?
   withdrawalsTotal Money?
+  // Recebimentos líquidos em dinheiro de vendas (gravado no fechamento; NULL em
+  // sessões fechadas antes dos pagamentos, que não tinham vendas = 0).
+  cashSalesTotal   Money?
   expectedAmount   Money?
   countedAmount    Money?
   difference       Money?
@@ -744,6 +784,7 @@ model CashSession {
   // Fechamento às cegas (feito por vendedor, sem ver o saldo esperado).
   blindClose       Boolean?
   movements        CashMovement[]
+  orders           Order[]
   +Timestamps
 
   @@index([status], where: sql`("status" = 'OPEN')`, unique: true, name: "cash_session_single_open")
@@ -755,7 +796,8 @@ model CashSession {
   @@check(expression: sql`"openingNote" IS NULL OR (btrim("openingNote") <> '' AND char_length("openingNote") <= 500)`, name: "cash_session_opening_note_valid")
   @@check(expression: sql`("status" = 'OPEN') = ("closedAt" IS NULL) AND ("closedAt" IS NULL) = ("closedById" IS NULL) AND ("closedAt" IS NULL) = ("closingKey" IS NULL) AND ("closedAt" IS NULL) = ("closingHash" IS NULL) AND ("closedAt" IS NULL) = ("suppliesTotal" IS NULL) AND ("closedAt" IS NULL) = ("withdrawalsTotal" IS NULL) AND ("closedAt" IS NULL) = ("expectedAmount" IS NULL) AND ("closedAt" IS NULL) = ("countedAmount" IS NULL) AND ("closedAt" IS NULL) = ("difference" IS NULL) AND ("closedAt" IS NULL) = ("blindClose" IS NULL)`, name: "cash_session_closing_complete")
   @@check(expression: sql`"closedAt" IS NULL OR ("closingKey" ~ '^[A-Za-z0-9_-]{16,100}$' AND "closingHash" ~ '^[0-9a-f]{64}$' AND "closedAt" >= "openedAt")`, name: "cash_session_closing_key_format")
-  @@check(expression: sql`"closedAt" IS NULL OR ("suppliesTotal" >= 0 AND "withdrawalsTotal" >= 0 AND "countedAmount" >= 0 AND "expectedAmount" >= 0 AND "expectedAmount" = "openingAmount" + "suppliesTotal" - "withdrawalsTotal" AND "difference" = "countedAmount" - "expectedAmount")`, name: "cash_session_closing_math")
+  @@check(expression: sql`"closedAt" IS NULL OR ("suppliesTotal" >= 0 AND "withdrawalsTotal" >= 0 AND "countedAmount" >= 0 AND "expectedAmount" >= 0 AND "expectedAmount" = "openingAmount" + "suppliesTotal" + coalesce("cashSalesTotal", 0) - "withdrawalsTotal" AND "difference" = "countedAmount" - "expectedAmount")`, name: "cash_session_closing_math")
+  @@check(expression: sql`"cashSalesTotal" IS NULL OR ("closedAt" IS NOT NULL AND "cashSalesTotal" >= 0)`, name: "cash_session_cash_sales_valid")
   @@check(expression: sql`"closingNote" IS NULL OR (btrim("closingNote") <> '' AND char_length("closingNote") <= 500)`, name: "cash_session_closing_note_valid")
   // Divergência sempre justificada; fechamento às cegas sempre com observação de conferência.
   @@check(expression: sql`"closedAt" IS NULL OR (("difference" = 0 AND "blindClose" = false) OR "closingNote" IS NOT NULL)`, name: "cash_session_closing_note_required")
@@ -775,13 +817,79 @@ model CashMovement {
   user           User             @relation("CashMovementUser", fields: [userId], references: [id], onDelete: Restrict)
   idempotencyKey String           @unique
   requestHash    String
+  // SALE: venda e pagamento em dinheiro de origem (um movimento por pagamento).
+  orderId        Int?
+  order          Order?           @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  paymentId      Int?             @unique
+  payment        Payment?         @relation(fields: [paymentId], references: [id], onDelete: Restrict)
   createdAt      DateTime         @default(now())
 
   @@index([sessionId, createdAt])
   @@index([userId])
+  @@index([orderId])
+  @@check(expression: sql`("type" = 'SALE') = ("orderId" IS NOT NULL) AND ("type" = 'SALE') = ("paymentId" IS NOT NULL)`, name: "cash_movement_sale_link")
   @@check(expression: sql`"amount" > 0`, name: "cash_movement_amount_positive")
   @@check(expression: sql`btrim("reason") <> '' AND char_length("reason") <= 500`, name: "cash_movement_reason_valid")
   @@check(expression: sql`"idempotencyKey" ~ '^[A-Za-z0-9_-]{16,100}$' AND "requestHash" ~ '^[0-9a-f]{64}$'`, name: "cash_movement_key_format")
+}
+
+// -----------------------------------------------------------------------------
+// PDV — autorização gerencial de desconto
+// -----------------------------------------------------------------------------
+
+enum PosAuthorizationUse {
+  @@type("pg/text@1")
+  SALE      = "SALE"
+  HELD_SALE = "HELD_SALE"
+}
+
+// Autorização de desconto concedida no PDV por OWNER/MANAGER (login e senha
+// conferidos no servidor), sem trocar a sessão do operador. Só o hash do
+// token vai ao banco; o token fica apenas na memória da tela do operador.
+// Vale no máximo 2 minutos (relógio do banco), uma única vez, para o operador,
+// o caixa, o vendedor e o carrinho aprovados (approvalHash = SHA-256 de itens,
+// preços, desconto e totais). Uso: venda concluída (orderId) ou venda colocada
+// em espera (heldSaleId, que exigirá nova autorização ao ser recuperada).
+// Imutável exceto o consumo, feito uma vez e dentro da validade (gatilho
+// pos_discount_authorization_guard). Sem exclusão física.
+model PosDiscountAuthorization {
+  id             Int                  @id @default(autoincrement())
+  tokenHash      String               @unique
+  operatorId     Int
+  operator       User                 @relation("PosAuthorizationOperator", fields: [operatorId], references: [id], onDelete: Restrict)
+  authorizerId   Int
+  authorizer     User                 @relation("PosAuthorizationAuthorizer", fields: [authorizerId], references: [id], onDelete: Restrict)
+  authorizerRole UserRole
+  sellerId       Int
+  seller         User                 @relation("PosAuthorizationSeller", fields: [sellerId], references: [id], onDelete: Restrict)
+  cashSessionId  Int
+  cashSession    CashSession          @relation(fields: [cashSessionId], references: [id], onDelete: Restrict)
+  approvalHash   String
+  subtotal       Money
+  discountType   PosDiscountType
+  discountValue  Money
+  discountAmount Money
+  discountReason String?
+  expiresAt      DateTime
+  usedAt         DateTime?
+  usedFor        PosAuthorizationUse?
+  orderId        Int?                 @unique
+  order          Order?               @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  heldSaleId     Int?
+  heldSale       PosHeldSale?         @relation(fields: [heldSaleId], references: [id], onDelete: Restrict)
+  createdAt      DateTime             @default(now())
+
+  @@index([operatorId, createdAt])
+  @@index([authorizerId])
+  @@index([cashSessionId])
+  @@check(expression: sql`"tokenHash" ~ '^[0-9a-f]{64}$' AND "approvalHash" ~ '^[0-9a-f]{64}$'`, name: "pos_authorization_hash_format")
+  @@check(expression: sql`"authorizerRole" IN ('OWNER', 'MANAGER') AND "authorizerId" <> "operatorId"`, name: "pos_authorization_authorizer_valid")
+  @@check(expression: sql`"expiresAt" > "createdAt" AND "expiresAt" <= "createdAt" + interval '2 minutes'`, name: "pos_authorization_expiry_window")
+  @@check(expression: sql`"discountValue" > 0 AND ("discountType" <> 'PERCENT' OR "discountValue" <= 100) AND "discountAmount" > 0 AND "discountAmount" <= "subtotal"`, name: "pos_authorization_discount_valid")
+  // Acima de 20%: só OWNER e com justificativa (5d > s ⇔ d/s > 20%).
+  @@check(expression: sql`"discountAmount" * 5 <= "subtotal" OR ("authorizerRole" = 'OWNER' AND "discountReason" IS NOT NULL)`, name: "pos_authorization_above_manager_limit")
+  @@check(expression: sql`"discountReason" IS NULL OR (btrim("discountReason") <> '' AND char_length("discountReason") <= 500)`, name: "pos_authorization_reason_valid")
+  @@check(expression: sql`("usedAt" IS NULL) = ("usedFor" IS NULL) AND ("usedFor" = 'SALE') = ("orderId" IS NOT NULL) AND ("usedFor" = 'HELD_SALE') = ("heldSaleId" IS NOT NULL) AND ("usedAt" IS NULL OR "usedAt" <= "expiresAt")`, name: "pos_authorization_use_consistent")
 }
 
 // -----------------------------------------------------------------------------

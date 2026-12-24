@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { AuthenticatedUser } from '../auth/auth.types.js';
+import { createHash } from 'node:crypto';
+import type { AuthenticatedUser, Role } from '../auth/auth.types.js';
 import type { Tx } from '../prisma/db-types.js';
 import { MAX_LINE_QUANTITY } from './pos.dto.js';
 import {
@@ -9,6 +10,7 @@ import {
   DISCOUNT_LIMIT_PERCENT,
   effectiveUnitCents,
   evaluateDiscount,
+  moneyLimitIssues,
   moneyToCents,
   type DiscountErrorCode,
   type DiscountInput,
@@ -30,10 +32,12 @@ export type LineIssueCode =
   | 'VARIANT_INACTIVE'
   | 'COMPONENT_INACTIVE'
   | 'INSUFFICIENT_STOCK'
-  | 'QUANTITY_LIMIT';
+  | 'QUANTITY_LIMIT'
+  /** The line total (or the cart total) does not fit a money column (see MAX_MONEY_CENTS). */
+  | 'AMOUNT_LIMIT';
 
 /** Issues that make the line itself meaningless (as opposed to temporarily unsellable). */
-export const STRUCTURAL_ISSUES: ReadonlySet<LineIssueCode> = new Set(['PRODUCT_NOT_FOUND', 'COMPOSITION_INVALID']);
+export const STRUCTURAL_ISSUES: ReadonlySet<LineIssueCode> = new Set(['PRODUCT_NOT_FOUND', 'COMPOSITION_INVALID', 'AMOUNT_LIMIT']);
 
 export interface LineIssue {
   code: LineIssueCode;
@@ -80,8 +84,13 @@ export interface CartQuote {
   discount: {
     type: 'PERCENT' | 'AMOUNT';
     value: string;
+    reason: string | null;
     amount: string;
+    /** Amount the discount would have (shown while it waits for an authorization). */
+    requestedAmount: string;
     percent: string;
+    /** DISCOUNT_REQUIRES_AUTHORIZATION: smallest role able to authorize it. */
+    requiredRole: Role | null;
     error: { code: DiscountErrorCode; message: string } | null;
   } | null;
   discountTotal: string;
@@ -90,9 +99,34 @@ export interface CartQuote {
   discountLimitPercent: string;
   /** true when every line can be sold as is and the discount is accepted. */
   valid: boolean;
+  /**
+   * SHA-256 of what the operator sees and confirms: lines (choice, quantity,
+   * unit price, line total), subtotal, discount and total. The finalization
+   * sends it back; any difference (price, promotion, composition) means the
+   * operator must review the sale again.
+   */
+  fingerprint: string;
+}
+
+/** Quote plus the aggregated SKU needs of the sellable lines (kits expanded). */
+export interface CartEvaluation {
+  quote: CartQuote;
+  needs: Map<number, number>;
 }
 
 const variantView = (v: PosVariantRow): VariantView => ({ id: v.id, sku: v.sku, color: v.color, size: v.size, availableStock: Math.max(0, v.available) });
+
+/** See CartQuote.fingerprint. Availability is not part of it (a shortage is reported as an issue). */
+export function quoteFingerprint(q: Pick<CartQuote, 'lines' | 'subtotal' | 'discount' | 'discountTotal' | 'total'>): string {
+  const doc = {
+    lines: q.lines.map((l) => [l.key, l.quantity, l.unitPrice, l.lineTotal]),
+    subtotal: q.subtotal,
+    discount: q.discount && !q.discount.error ? [q.discount.type, q.discount.value, q.discount.reason, q.discount.amount] : null,
+    discountTotal: q.discountTotal,
+    total: q.total,
+  };
+  return createHash('sha256').update(JSON.stringify(doc)).digest('hex');
+}
 
 /** Grouping key: same product + same variant (or same component choices) = same line. */
 export function lineKey(l: CartLineInput): string {
@@ -129,6 +163,19 @@ export class PosCartService {
   constructor(@Inject(PosRepository) private readonly repo: PosRepository) {}
 
   async quote(tx: Tx, input: { items: readonly CartLineInput[]; discount?: DiscountInput | null }, user: AuthenticatedUser): Promise<CartQuote> {
+    return (await this.evaluate(tx, input, user)).quote;
+  }
+
+  /**
+   * `approverRole`: the limit used for the discount — the operator's own, or
+   * the AUTHORIZER's once an authorization was verified by the caller.
+   */
+  async evaluate(
+    tx: Tx,
+    input: { items: readonly CartLineInput[]; discount?: DiscountInput | null },
+    user: AuthenticatedUser,
+    approverRole: Role = user.role,
+  ): Promise<CartEvaluation> {
     const grouped = groupLines(input.items);
     const productIds = [...new Set(grouped.map((l) => l.productId))];
     const products = new Map((await this.repo.products(tx, productIds)).map((p) => [p.id, p]));
@@ -177,11 +224,16 @@ export class PosCartService {
       }
     }
 
+    // Money limits (Numeric(12, 2)): an AMOUNT_LIMIT issue blocks hold, authorization and finalization.
+    moneyLimitIssues(built.map((b) => b.totalCents)).forEach((message, i) => {
+      if (message) built[i]!.line.issues.push({ code: 'AMOUNT_LIMIT', message });
+    });
+
     const lines = built.map((b) => b.line);
     const subtotalCents = built.reduce((s, b) => s + b.totalCents, 0n);
-    const discount = input.discount ? evaluateDiscount(subtotalCents, input.discount, user.role) : null;
+    const discount = input.discount ? evaluateDiscount(subtotalCents, input.discount, approverRole) : null;
     const discountCents = discount?.amountCents ?? 0n;
-    return {
+    const quote: Omit<CartQuote, 'fingerprint'> = {
       lines,
       itemCount: lines.length,
       pieceCount: lines.reduce((n, l) => n + l.pieces, 0),
@@ -190,8 +242,11 @@ export class PosCartService {
         ? {
             type: discount.type,
             value: discount.value,
+            reason: discount.reason,
             amount: centsToMoney(discount.amountCents),
+            requestedAmount: centsToMoney(discount.requestedCents),
             percent: bpToPercent(discount.percentBp),
+            requiredRole: discount.requiredRole,
             error: discount.error,
           }
         : null,
@@ -200,6 +255,7 @@ export class PosCartService {
       discountLimitPercent: `${DISCOUNT_LIMIT_PERCENT[user.role]}.00`,
       valid: lines.length > 0 && lines.every((l) => !l.issues.length) && !discount?.error,
     };
+    return { quote: { ...quote, fingerprint: quoteFingerprint(quote) }, needs };
   }
 
   private buildLine(

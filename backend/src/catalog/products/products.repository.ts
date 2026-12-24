@@ -70,10 +70,15 @@ const bool = (q: Raw) => q.returns('pg/bool@1');
 /** Data access for products. Plain SQL: unqualified table names, every statement in the caller's transaction. */
 @Injectable()
 export class ProductsRepository {
+  /**
+   * Serializes edits of one product. NO KEY UPDATE (not FOR UPDATE): the id never changes, and FOR UPDATE
+   * would block the FOR KEY SHARE that order items take on the product — a sale holding the variants would
+   * wait for the edit while the edit waits for those variants (deadlock).
+   */
   async lock(tx: Tx, id: number): Promise<ProductRow | null> {
     const rows = await tx.query(
       tx.raw.sql`SELECT id, type, name, "salePrice"::text AS "salePrice", "promotionalPrice"::text AS "promotionalPrice", active, "visibleOnSite"
-          FROM "Product" WHERE id = ${id} FOR UPDATE`
+          FROM "Product" WHERE id = ${id} FOR NO KEY UPDATE`
         .returnsRow({
           id: 'pg/int4@1',
           type: 'pg/text@1',
@@ -195,16 +200,30 @@ export class ProductsRepository {
     throw new ConflictException({ code: 'SKU_TAKEN', message: `SKU já cadastrado em outra variação: ${base}.` });
   }
 
-  async lockVariant(tx: Tx, productId: number, variantId: number) {
+  /**
+   * Locks the given variants of the product in ONE statement, ascending id (the order of every stock
+   * operation), then reads them in a SECOND one. READ COMMITTED: a statement that waited for the row lock
+   * keeps, in its subqueries, the snapshot taken before the wait, so `hasHistory` read together with the
+   * lock would miss the very movement it waited for. FOR UPDATE (not NO KEY): it also waits for uncommitted
+   * order lines (FOR KEY SHARE on the variant), which count as history.
+   */
+  async lockVariants(tx: Tx, productId: number, variantIds: readonly number[]) {
+    if (!variantIds.length) return new Map<number, { id: number; sku: string; costPrice: string; hasHistory: boolean }>();
+    const ids = intCsv(variantIds);
+    await tx.query(
+      tx.raw.sql`SELECT id FROM "ProductVariant" WHERE id = ANY(string_to_array(${ids}, ',')::int[]) AND "productId" = ${productId} ORDER BY id FOR UPDATE`
+        .returnsRow({ id: 'pg/int4@1' })
+        .build(),
+    );
     const rows = await tx.query(
       tx.raw.sql`SELECT v.id, v.sku, v."costPrice"::text AS "costPrice",
             (EXISTS (SELECT 1 FROM "StockMovement" m WHERE m."variantId" = v.id)
               OR EXISTS (SELECT 1 FROM "OrderItemVariant" o WHERE o."variantId" = v.id)) AS "hasHistory"
-          FROM "ProductVariant" v WHERE v.id = ${variantId} AND v."productId" = ${productId} FOR UPDATE OF v`
+          FROM "ProductVariant" v WHERE v.id = ANY(string_to_array(${ids}, ',')::int[]) AND v."productId" = ${productId}`
         .returnsRow({ id: 'pg/int4@1', sku: 'pg/text@1', costPrice: 'pg/text@1', hasHistory: 'pg/bool@1' })
         .build(),
     );
-    return rows[0] ?? null;
+    return new Map(rows.map((r) => [r.id, r]));
   }
 
   async updateVariant(

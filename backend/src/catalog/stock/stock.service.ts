@@ -99,10 +99,21 @@ const pieces = (n: number) => `${n} ${n === 1 ? 'peça' : 'peças'}`;
  */
 @Injectable()
 export class StockService {
-  /** Locks the variants (ascending id) and returns their current balances. */
+  /**
+   * Locks the variants (ascending id), then reads them in a SECOND statement.
+   * READ COMMITTED: a statement that waited for the row lock re-reads the locked
+   * row, but its subqueries keep the snapshot taken before the wait. Read together
+   * with the lock, `lastMovementId` would miss the movement of the transaction it
+   * waited for, and an adjustment with an outdated count would be accepted.
+   */
   async lockVariants(tx: Tx, variantIds: readonly number[]): Promise<Map<number, VariantStock>> {
     const ids = [...new Set(variantIds)].sort((a, b) => a - b);
     if (!ids.length) return new Map();
+    await tx.query(
+      tx.raw.sql`SELECT id FROM "ProductVariant" WHERE id = ANY(string_to_array(${intCsv(ids)}, ',')::int[]) ORDER BY id FOR NO KEY UPDATE`
+        .returnsRow({ id: 'pg/int4@1' })
+        .build(),
+    );
     const rows = await tx.query(
       tx.raw.sql`SELECT json_build_object(
             'id', v.id, 'productId', p.id, 'productName', p.name, 'productType', p.type,
@@ -112,8 +123,7 @@ export class StockService {
           )::text AS doc
         FROM "ProductVariant" v JOIN "Product" p ON p.id = v."productId"
         WHERE v.id = ANY(string_to_array(${intCsv(ids)}, ',')::int[])
-        ORDER BY v.id
-        FOR NO KEY UPDATE OF v`
+        ORDER BY v.id`
         .returnsRow({ doc: 'pg/text@1' })
         .build(),
     );
@@ -210,6 +220,25 @@ export class StockService {
       throw new ConflictException({ code: 'RESERVATION_MISMATCH', message: `O estoque reservado de ${v.sku} é menor que a reserva do pedido.` });
     }
     return this.write(tx, v, { type: 'SALE', physicalDelta: -quantity, reservedDelta: -quantity, newCost: v.costPrice, unitCost: v.costPrice, outReason: null }, ctx);
+  }
+
+  /**
+   * In-store sale (PDV) of AVAILABLE pieces (SALE, negative): physical stock
+   * down, reserved stock untouched — pieces reserved for open orders of other
+   * channels are never consumed. No reservation is created. The average cost
+   * is kept and recorded as the cost of the sale.
+   */
+  async sellAvailable(tx: Tx, v: VariantStock, quantity: number, ctx: MovementContext) {
+    positiveQuantity(quantity, 'A quantidade vendida');
+    const available = v.physicalStock - v.reservedStock;
+    if (quantity > available) {
+      throw new ConflictException({
+        code: 'INSUFFICIENT_AVAILABLE_STOCK',
+        message: `Estoque insuficiente para ${v.productName} ${v.color} / ${v.size} (${v.sku}): ${pieces(Math.max(0, available))} disponível(is), ${pieces(quantity)} na venda.`,
+        variants: [v.id],
+      });
+    }
+    return this.write(tx, v, { type: 'SALE', physicalDelta: -quantity, reservedDelta: 0, newCost: v.costPrice, unitCost: v.costPrice, outReason: null }, ctx);
   }
 
   /** Catalog initial stock: the cost informed at registration becomes the average. */

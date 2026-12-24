@@ -1,14 +1,16 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Boxes, ClipboardCheck, History, Minus, PackagePlus, Plus, Scale, Search, Timer, TriangleAlert } from "lucide-react";
 import { catalogApi, type Category } from "../../../lib/catalog";
+import { stockFiltersFrom, stockQueryFrom } from "../../../lib/catalog-filters";
 import { errorMessage } from "../../../lib/errors";
 import { formatBRL } from "../../../lib/money";
-import { stockApi, type StockOperationResult, type StockPage as Page, type StockQuery, type StockSummary, type StockVariant } from "../../../lib/stock";
+import { stockApi, type StockOperationResult, type StockPage as Page, type StockSummary, type StockVariant } from "../../../lib/stock";
 import { useAuth } from "../AuthProvider";
+import { useSearchText, useUrlFilters } from "../useUrlFilters";
 import { Button } from "../ui/Button";
 import { Select } from "../ui/Fields";
 import { ActionMenu, EmptyState, PageHeader, Pagination } from "../ui/Misc";
@@ -19,9 +21,6 @@ import { AdjustDialog, ExitDialog } from "./MovementDialogs";
 import { LevelBadge } from "./shared";
 
 type DialogState = { kind: "entry" | "exit" | "loss" | "adjust"; variant: StockVariant | null } | null;
-
-const AVAILABILITY = { disponiveis: "available", baixo: "low", esgotados: "out" } as const;
-const STATUS = { ativos: "active", inativos: "inactive", todos: "all" } as const;
 
 function Indicator({ label, value, hint, tone }: { label: string; value: string; hint?: string; tone?: "amber" | "red" | "green" }) {
   const color = tone === "red" ? "text-red-700" : tone === "amber" ? "text-amber-700" : tone === "green" ? "text-emerald-700" : "text-slate-900";
@@ -38,52 +37,26 @@ export function StockPage() {
   const { state } = useAuth();
   const canManage = state.status === "authenticated" && state.user.role !== "SELLER";
   const router = useRouter();
-  const pathname = usePathname();
   const params = useSearchParams();
-  const [searchText, setSearchText] = useState(params.get("busca") ?? "");
+  const { update, clear } = useUrlFilters();
+  const filters = useMemo(() => stockFiltersFrom(params, canManage), [params, canManage]);
+  const query = useMemo(() => stockQueryFrom(params, canManage), [params, canManage]);
+  const sendSearch = useCallback((busca: string) => void update({ busca }), [update]);
+  const [searchText, setSearchText] = useSearchText(filters.search, sendSearch, 350);
   const [categories, setCategories] = useState<Category[]>([]);
   const [options, setOptions] = useState<{ colors: string[]; sizes: string[] }>({ colors: [], sizes: [] });
-  const [result, setResult] = useState<{ key: string; data?: Page; error?: string } | null>(null);
+  const [result, setResult] = useState<{ key: string; query: typeof query; data?: Page; error?: string } | null>(null);
   const [summary, setSummary] = useState<StockSummary | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const [dialog, setDialog] = useState<DialogState>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  const query = useMemo<StockQuery>(() => {
-    const p = (k: string) => params.get(k) ?? undefined;
-    const availability = AVAILABILITY[p("estoque") as keyof typeof AVAILABILITY];
-    const status = STATUS[p("situacao") as keyof typeof STATUS];
-    return {
-      search: p("busca"),
-      categoryId: p("categoria") ? Number(p("categoria")) : undefined,
-      color: p("cor"),
-      size: p("tamanho"),
-      availability,
-      status,
-      page: p("pagina") ? Math.max(1, Number(p("pagina"))) : 1,
-      pageSize: 25,
-    };
-  }, [params]);
   const requestKey = JSON.stringify([query, reloadKey]);
 
-  function setParam(updates: Record<string, string | null>, resetPage = true) {
-    const next = new URLSearchParams(params.toString());
-    for (const [k, v] of Object.entries(updates)) {
-      if (v) next.set(k, v);
-      else next.delete(k);
-    }
-    if (resetPage) next.delete("pagina");
-    const s = next.toString();
-    router.replace(s ? `${pathname}?${s}` : pathname, { scroll: false });
+  function clearFilters() {
+    setSearchText("");
+    if (!clear()) setReloadKey((k) => k + 1); // nothing to clear: still a fresh list
   }
-
-  useEffect(() => {
-    const t = setTimeout(() => {
-      if ((params.get("busca") ?? "") !== searchText.trim()) setParam({ busca: searchText.trim() || null });
-    }, 350);
-    return () => clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- only the typed text triggers the debounce
-  }, [searchText]);
 
   useEffect(() => {
     let alive = true;
@@ -97,8 +70,9 @@ export function StockPage() {
   useEffect(() => {
     let alive = true;
     stockApi.variants(query).then(
-      (page) => alive && setResult({ key: requestKey, data: page }),
-      (err: unknown) => alive && setResult((prev) => ({ key: requestKey, data: prev?.data, error: errorMessage(err) })),
+      (page) => alive && setResult({ key: requestKey, query, data: page }),
+      // A failed refresh keeps the list; a failed search never leaves the rows of other filters on screen.
+      (err: unknown) => alive && setResult((prev) => ({ key: requestKey, query, data: prev?.query === query ? prev.data : undefined, error: errorMessage(err) })),
     );
     stockApi.summary().then((s) => alive && setSummary(s), () => undefined);
     return () => {
@@ -118,7 +92,7 @@ export function StockPage() {
   const data = result?.data ?? null;
   const loading = result?.key !== requestKey;
   const loadError = !loading ? (result?.error ?? null) : null;
-  const filtered = !!(query.search || query.categoryId || query.color || query.size || query.availability || query.status);
+  const filtered = !!(filters.search || filters.categoryId || filters.color || filters.size || filters.availability || filters.status);
 
   function done(r: StockOperationResult) {
     setDialog(null);
@@ -211,45 +185,51 @@ export function StockPage() {
             className="h-10 w-full rounded-md border border-slate-300 bg-white pl-9 pr-3 text-sm focus:border-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-600/20"
           />
         </div>
-        <Select label="Categoria" hideLabel value={params.get("categoria") ?? ""} onChange={(e) => setParam({ categoria: e.target.value || null })}>
+        <Select label="Categoria" hideLabel value={filters.categoryId} onChange={(e) => update({ categoria: e.target.value })}>
           <option value="">Todas as categorias</option>
+          {filters.categoryId && !categories.some((c) => String(c.id) === filters.categoryId) && <option value={filters.categoryId}>Categoria #{filters.categoryId}</option>}
           {categories.map((c) => (
             <option key={c.id} value={c.id}>
               {c.name}
             </option>
           ))}
         </Select>
-        <Select label="Cor" hideLabel value={params.get("cor") ?? ""} onChange={(e) => setParam({ cor: e.target.value || null })}>
+        <Select label="Cor" hideLabel value={filters.color} onChange={(e) => update({ cor: e.target.value })}>
           <option value="">Todas as cores</option>
+          {filters.color && !options.colors.includes(filters.color) && <option value={filters.color}>{filters.color}</option>}
           {options.colors.map((c) => (
             <option key={c} value={c}>
               {c}
             </option>
           ))}
         </Select>
-        <Select label="Tamanho" hideLabel value={params.get("tamanho") ?? ""} onChange={(e) => setParam({ tamanho: e.target.value || null })}>
+        <Select label="Tamanho" hideLabel value={filters.size} onChange={(e) => update({ tamanho: e.target.value })}>
           <option value="">Todos os tamanhos</option>
+          {filters.size && !options.sizes.includes(filters.size) && <option value={filters.size}>{filters.size}</option>}
           {options.sizes.map((s2) => (
             <option key={s2} value={s2}>
               {s2}
             </option>
           ))}
         </Select>
-        <Select label="Estoque" hideLabel value={params.get("estoque") ?? ""} onChange={(e) => setParam({ estoque: e.target.value || null })}>
+        <Select label="Estoque" hideLabel value={filters.availability} onChange={(e) => update({ estoque: e.target.value })}>
           <option value="">Qualquer estoque</option>
           <option value="disponiveis">Disponíveis</option>
           <option value="baixo">Estoque baixo</option>
           <option value="esgotados">Esgotados</option>
         </Select>
         {canManage ? (
-          <Select label="Situação" hideLabel value={params.get("situacao") ?? ""} onChange={(e) => setParam({ situacao: e.target.value || null })}>
+          <Select label="Situação" hideLabel value={filters.status} onChange={(e) => update({ situacao: e.target.value })}>
             <option value="">Ativos</option>
             <option value="inativos">Inativos</option>
             <option value="todos">Ativos e inativos</option>
           </Select>
         ) : (
-          <span />
+          <span className="hidden lg:block" />
         )}
+        <Button variant="ghost" className="justify-self-start" onClick={clearFilters}>
+          Limpar filtros
+        </Button>
       </div>
 
       {loadError && !data ? (
@@ -332,7 +312,7 @@ export function StockPage() {
             </table>
           </div>
           <div className="border-t border-slate-100 px-3 py-2">
-            <Pagination page={data.page} totalPages={data.totalPages} total={data.total} onPage={(p) => setParam({ pagina: p > 1 ? String(p) : null }, false)} disabled={loading} />
+            <Pagination page={data.page} totalPages={data.totalPages} total={data.total} onPage={(p) => update({ pagina: p > 1 ? String(p) : "" })} disabled={loading} />
           </div>
         </div>
       )}

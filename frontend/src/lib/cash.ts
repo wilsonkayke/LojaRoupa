@@ -27,6 +27,16 @@ export interface CashSession extends CashSessionBasic {
   closedBy: CashUser | null;
   suppliesTotal: string;
   withdrawalsTotal: string;
+  /** Net cash of PDV sales (received − change): the only sales money in the drawer. */
+  cashSalesTotal: string;
+  /** Confirmed electronic receipts: shown separately, never in the drawer. */
+  pixTotal: string;
+  debitTotal: string;
+  creditTotal: string;
+  /** Total of the PDV sales of the session (all methods) and their count. */
+  salesTotal: string;
+  salesCount: number;
+  /** opening + supplies + net cash sales − withdrawals. */
   expectedAmount: string;
   countedAmount: string | null;
   /** counted − expected (negative: shortage). */

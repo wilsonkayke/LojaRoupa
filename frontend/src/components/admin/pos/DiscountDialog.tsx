@@ -11,8 +11,11 @@ import { Alert } from "../ui/States";
 /**
  * One discount per sale, in % or R$, on the effective subtotal. The limit
  * shown is the authenticated operator's; the server enforces it (and the
- * subtotal) on every quote and when the sale is held.
+ * subtotal) on every quote, when the sale is held and at finalization.
+ * Above the limit the discount stays pending until a manager authorizes it
+ * (AuthorizationDialog); above 20% a justification is required.
  */
+const REASON_MAX = 500;
 export function DiscountDialog({
   open,
   current,
@@ -33,6 +36,7 @@ export function DiscountDialog({
 }) {
   const [type, setType] = useState<DiscountInput["type"]>(current?.type ?? "PERCENT");
   const [text, setText] = useState(current ? current.value.replace(".", ",") : "");
+  const [reason, setReason] = useState(current?.reason ?? "");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -47,9 +51,13 @@ export function DiscountDialog({
       setError(type === "PERCENT" ? "Informe um percentual maior que zero, com até 2 casas decimais." : "Informe um valor em reais maior que zero, por exemplo 10,00.");
       return;
     }
+    if (reason.trim().length > REASON_MAX) {
+      setError(`Justificativa com no máximo ${REASON_MAX} caracteres.`);
+      return;
+    }
     setBusy(true);
     setError(null);
-    const err = await onApply({ type, value });
+    const err = await onApply({ type, value, ...(reason.trim() ? { reason: reason.trim() } : {}) });
     setBusy(false);
     if (err) setError(err);
     else onClose();
@@ -117,12 +125,26 @@ export function DiscountDialog({
             className="block h-11 w-full rounded-md border border-slate-300 px-3 text-lg tabular-nums focus:border-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-600/20"
           />
         </div>
+        <div>
+          <label htmlFor="pos-discount-reason" className="mb-1.5 block text-sm font-medium text-slate-700">
+            Justificativa <span className="font-normal text-slate-500">(obrigatória acima de 20%)</span>
+          </label>
+          <textarea
+            id="pos-discount-reason"
+            value={reason}
+            onChange={(e) => setReason(e.target.value.slice(0, REASON_MAX + 20))}
+            rows={2}
+            placeholder="Ex.: peça com avaria, cortesia autorizada"
+            className="block w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-600/20"
+          />
+        </div>
         <p className="text-xs text-slate-500">
           Subtotal: <strong className="text-slate-700">{formatBRL(subtotal)}</strong>
           {limited && (
             <>
               {" "}
-              · Seu limite: até {limitPercent.replace(".00", "")}% ({formatBRL(fromCents(limitCents))}). Acima disso é necessária autorização gerencial.
+              · Seu limite: até {limitPercent.replace(".00", "")}% ({formatBRL(fromCents(limitCents))}). Acima disso, um gerente (até 20%) ou a proprietária
+              autoriza no próprio PDV, sem trocar de sessão.
             </>
           )}
         </p>

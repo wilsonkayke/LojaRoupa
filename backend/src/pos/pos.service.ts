@@ -3,8 +3,10 @@ import type { AuthenticatedUser } from '../auth/auth.types.js';
 import { ProductsRepository } from '../catalog/products/products.repository.js';
 import { stockStatus } from '../catalog/products/products.serializer.js';
 import { CatalogDb } from '../catalog/shared/catalog-db.js';
-import type { CartQuoteDto, PosProductsQuery } from './pos.dto.js';
-import { PosCartService } from './pos-cart.service.js';
+import type { PosProductsQuery, PosQuoteDto } from './pos.dto.js';
+import { PosAuthorizationService } from './pos-authorization.service.js';
+import { PosCartService, type CartLineInput } from './pos-cart.service.js';
+import type { DiscountInput } from './pos-pricing.js';
 import { centsToMoney, effectiveUnitCents } from './pos-pricing.js';
 import { PosRepository } from './pos.repository.js';
 
@@ -28,6 +30,7 @@ export class PosService {
     @Inject(ProductsRepository) private readonly products: ProductsRepository,
     @Inject(PosRepository) private readonly repo: PosRepository,
     @Inject(PosCartService) private readonly cart: PosCartService,
+    @Inject(PosAuthorizationService) private readonly authorizations: PosAuthorizationService,
   ) {}
 
   async search(q: PosProductsQuery) {
@@ -133,7 +136,25 @@ export class PosService {
     return this.db.run((tx) => this.repo.sellers(tx));
   }
 
-  quote(dto: CartQuoteDto, user: AuthenticatedUser) {
-    return this.db.run((tx) => this.cart.quote(tx, { items: dto.items, discount: dto.discount ?? null }, user));
+  /**
+   * Server-side cart. With `authorization` (+ sellerId), the discount is
+   * evaluated with the AUTHORIZER's limit when the authorization is still
+   * valid for this operator, open cash session, seller and exact cart;
+   * otherwise the operator's own limit applies and the reason is reported.
+   * Read only: nothing is consumed here.
+   */
+  quote(dto: PosQuoteDto, user: AuthenticatedUser) {
+    const input = { items: dto.items as CartLineInput[], discount: (dto.discount as DiscountInput | undefined) ?? null };
+    return this.db.run(async (tx) => {
+      if (!dto.authorization) return { ...(await this.cart.quote(tx, input, user)), authorization: null };
+      const own = () => this.cart.quote(tx, input, user);
+      const refused = async (code: string, message: string) => ({ ...(await own()), authorization: { status: 'INVALID' as const, code, message } });
+      const [session] = await tx.query(tx.raw.sql`SELECT id FROM "CashSession" WHERE status = 'OPEN'`.returnsRow({ id: 'pg/int4@1' }).build());
+      if (!session) return refused('CASH_NOT_OPEN', 'O caixa está fechado: a autorização não vale mais.');
+      if (!dto.sellerId) return refused('AUTHORIZATION_MISMATCH', 'Selecione o vendedor autorizado.');
+      const r = await this.authorizations.check(tx, dto.authorization, { operatorId: user.id, sellerId: dto.sellerId, cashSessionId: session.id }, input, user, { lock: false });
+      if (!r.check.ok) return refused(r.check.code, r.check.message);
+      return { ...r.evaluation!.quote, authorization: { status: 'VALID' as const, ...this.authorizations.view(r.check.row) } };
+    });
   }
 }

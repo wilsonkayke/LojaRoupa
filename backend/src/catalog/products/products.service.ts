@@ -142,7 +142,8 @@ export class ProductsService {
         throw bad('VARIANTS_NOT_ALLOWED', 'Conjuntos não possuem variações nem estoque próprio.');
       }
       if (new Set(changes.map((c) => c.id)).size !== changes.length) throw bad('DUPLICATE_VARIANT', 'Variação repetida na lista de alterações.');
-      for (const c of changes) await this.applyVariantChange(tx, id, c);
+      const locked = await this.repo.lockVariants(tx, id, changes.map((c) => c.id));
+      for (const c of changes) await this.applyVariantChange(tx, id, c, locked.get(c.id));
       for (const v of added) await this.repo.insertVariant(tx, id, v.write);
 
       if (dto.images) {
@@ -237,18 +238,23 @@ export class ProductsService {
   async updateVariant(id: number, variantId: number, dto: UpdateVariantDto, user: AuthenticatedUser) {
     const doc = await this.catalog.run(async (tx) => {
       if (!(await this.repo.lock(tx, id))) throw notFound();
-      await this.applyVariantChange(tx, id, { id: variantId, sku: dto.sku, barcode: dto.barcode, costPrice: dto.costPrice, minimumStock: dto.minimumStock });
+      const locked = await this.repo.lockVariants(tx, id, [variantId]);
+      await this.applyVariantChange(tx, id, { id: variantId, sku: dto.sku, barcode: dto.barcode, costPrice: dto.costPrice, minimumStock: dto.minimumStock }, locked.get(variantId));
       await this.touch(tx, id);
       return (await this.repo.detail(tx, id))!;
     });
     return this.view(doc, user);
   }
 
-  /** Shared by the variant endpoint and the atomic product edit. */
-  private async applyVariantChange(tx: Tx, productId: number, c: UpdateVariantDto & { id: number; active?: boolean }) {
+  /** Shared by the variant endpoint and the atomic product edit. `variant`: the row as read under its lock (see lockVariants). */
+  private async applyVariantChange(
+    tx: Tx,
+    productId: number,
+    c: UpdateVariantDto & { id: number; active?: boolean },
+    variant: { sku: string; costPrice: string; hasHistory: boolean } | undefined,
+  ) {
     const sku = c.sku === undefined ? undefined : this.manualSku(c.sku);
     const barcode = c.barcode === undefined ? undefined : this.barcode(c.barcode);
-    const variant = await this.repo.lockVariant(tx, productId, c.id);
     if (!variant) throw new NotFoundException({ code: 'VARIANT_NOT_FOUND', message: 'Variação não encontrada.' });
     const skuChange = sku !== undefined && sku !== null && sku !== variant.sku ? sku : undefined;
     if (skuChange && variant.hasHistory) {

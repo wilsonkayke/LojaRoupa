@@ -1,13 +1,16 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { ArrowLeft, History, Search, Timer } from "lucide-react";
+import { reservationFiltersFrom, reservationQueryFrom } from "../../../lib/catalog-filters";
 import { errorMessage } from "../../../lib/errors";
 import { formatRemaining, remainingMs } from "../../../lib/stock-math";
-import { RESERVATION_LABEL, stockApi, type ReservationQuery, type ReservationStatus, type ReservationSummary, type StockReservation } from "../../../lib/stock";
+import { RESERVATION_LABEL, stockApi, type ReservationStatus, type ReservationSummary, type StockReservation } from "../../../lib/stock";
 import { Thumb } from "../catalog/shared";
+import { useSearchText, useUrlFilters } from "../useUrlFilters";
+import { Button } from "../ui/Button";
 import { Select } from "../ui/Fields";
 import { EmptyState, PageHeader, Pagination } from "../ui/Misc";
 import { Alert, ErrorState, Spinner } from "../ui/States";
@@ -17,12 +20,6 @@ const dateTime = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyl
 const time = new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
 const CHANNEL: Record<StockReservation["channel"], string> = { SITE: "Site", WHATSAPP: "WhatsApp", PDV: "PDV" };
 const REFRESH_MS = 30_000;
-
-function dayBoundary(day: string | undefined, end: boolean): string | undefined {
-  if (!day || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return undefined;
-  const d = new Date(`${day}T${end ? "23:59:59.999" : "00:00:00"}`);
-  return Number.isNaN(d.getTime()) ? undefined : d.toISOString();
-}
 
 const STATUS_STYLE: Record<ReservationStatus, string> = {
   ACTIVE: "border-indigo-200 bg-indigo-50 text-indigo-800",
@@ -66,58 +63,38 @@ function Remaining({ r, offset, now }: { r: StockReservation; offset: number; no
 
 /** Read-only view of stock reservations (OWNER and MANAGER). No customer data is shown. */
 export function ReservationsPage() {
-  const router = useRouter();
-  const pathname = usePathname();
   const params = useSearchParams();
-  const [searchText, setSearchText] = useState(params.get("busca") ?? "");
-  const [orderText, setOrderText] = useState(params.get("pedido") ?? "");
+  const { update, clear } = useUrlFilters();
+  const filters = useMemo(() => reservationFiltersFrom(params), [params]);
+  const query = useMemo(() => reservationQueryFrom(params), [params]);
+  const [searchText, setSearchText] = useSearchText(filters.search, useCallback((busca: string) => void update({ busca }), [update]), 350);
+  const [orderText, setOrderText] = useSearchText(filters.orderId, useCallback((pedido: string) => void update({ pedido }), [update]), 350);
+  const [fromText, setFromText] = useSearchText(filters.from, useCallback((de: string) => void update({ de }), [update]), 350);
+  const [toText, setToText] = useSearchText(filters.to, useCallback((ate: string) => void update({ ate }), [update]), 350);
   /** offset = server clock − browser clock when the page was fetched (countdown only). */
-  const [result, setResult] = useState<{ key: string; data?: Awaited<ReturnType<typeof stockApi.reservations>>; offset?: number; error?: string } | null>(null);
+  const [result, setResult] = useState<{ key: string; query: typeof query; data?: Awaited<ReturnType<typeof stockApi.reservations>>; offset?: number; error?: string } | null>(null);
   const [summary, setSummary] = useState<ReservationSummary | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
+  const [clears, setClears] = useState(0);
   const [now, setNow] = useState(() => Date.now());
 
-  const query = useMemo<ReservationQuery>(() => {
-    const p = (k: string) => params.get(k) ?? undefined;
-    const order = p("pedido");
-    return {
-      orderId: order && /^\d+$/.test(order) ? Number(order) : undefined,
-      search: p("busca"),
-      status: STATES.includes(p("situacao") as ReservationStatus) ? (p("situacao") as ReservationStatus) : undefined,
-      from: dayBoundary(p("de"), false),
-      to: dayBoundary(p("ate"), true),
-      page: p("pagina") ? Math.max(1, Number(p("pagina"))) : 1,
-      pageSize: 30,
-    };
-  }, [params]);
   const requestKey = JSON.stringify([query, reloadKey]);
 
-  function setParam(updates: Record<string, string | null>, resetPage = true) {
-    const next = new URLSearchParams(params.toString());
-    for (const [k, v] of Object.entries(updates)) {
-      if (v) next.set(k, v);
-      else next.delete(k);
-    }
-    if (resetPage) next.delete("pagina");
-    const s = next.toString();
-    router.replace(s ? `${pathname}?${s}` : pathname, { scroll: false });
+  function clearFilters() {
+    setSearchText("");
+    setOrderText("");
+    setFromText("");
+    setToText("");
+    setClears((n) => n + 1);
+    if (!clear()) setReloadKey((k) => k + 1); // nothing to clear: still a fresh list
   }
-
-  useEffect(() => {
-    const t = setTimeout(() => {
-      const busca = searchText.trim();
-      const pedido = orderText.replace(/\D/g, "");
-      if ((params.get("busca") ?? "") !== busca || (params.get("pedido") ?? "") !== pedido) setParam({ busca: busca || null, pedido: pedido || null });
-    }, 350);
-    return () => clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- only the typed text triggers the debounce
-  }, [searchText, orderText]);
 
   useEffect(() => {
     let alive = true;
     stockApi.reservations(query).then(
-      (page) => alive && setResult({ key: requestKey, data: page, offset: new Date(page.serverTime).getTime() - Date.now() }),
-      (err: unknown) => alive && setResult((prev) => ({ key: requestKey, data: prev?.data, offset: prev?.offset, error: errorMessage(err) })),
+      (page) => alive && setResult({ key: requestKey, query, data: page, offset: new Date(page.serverTime).getTime() - Date.now() }),
+      // A failed refresh keeps the list; a failed search never leaves the rows of other filters on screen.
+      (err: unknown) => alive && setResult((prev) => ({ key: requestKey, query, data: prev?.query === query ? prev.data : undefined, offset: prev?.offset, error: errorMessage(err) })),
     );
     stockApi.reservationSummary().then((s) => alive && setSummary(s), () => undefined);
     return () => {
@@ -140,7 +117,7 @@ export function ReservationsPage() {
   const data = result?.data ?? null;
   const loading = result?.key !== requestKey;
   const loadError = !loading ? (result?.error ?? null) : null;
-  const filtered = !!(query.orderId || query.search || query.status || query.from || query.to);
+  const filtered = !!(filters.orderId || filters.search || filters.status || filters.from || filters.to);
   const n = (v: number | undefined) => (v === undefined ? "—" : v.toLocaleString("pt-BR"));
 
   return (
@@ -175,7 +152,7 @@ export function ReservationsPage() {
             id="res-order"
             inputMode="numeric"
             value={orderText}
-            onChange={(e) => setOrderText(e.target.value.replace(/\D/g, "").slice(0, 9))}
+            onChange={(e) => setOrderText(e.target.value.replace(/\D/g, "").replace(/^0+/, "").slice(0, 9))}
             placeholder="Pedido nº"
             className="h-10 w-full rounded-md border border-slate-300 bg-white px-3 text-sm tabular-nums focus:border-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-600/20"
           />
@@ -194,7 +171,7 @@ export function ReservationsPage() {
             className="h-10 w-full rounded-md border border-slate-300 bg-white pl-9 pr-3 text-sm focus:border-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-600/20"
           />
         </div>
-        <Select label="Situação" hideLabel value={params.get("situacao") ?? ""} onChange={(e) => setParam({ situacao: e.target.value || null })}>
+        <Select label="Situação" hideLabel value={filters.status} onChange={(e) => update({ situacao: e.target.value })}>
           <option value="">Todas as situações</option>
           {STATES.map((s) => (
             <option key={s} value={s}>
@@ -206,14 +183,17 @@ export function ReservationsPage() {
           <label htmlFor="res-from" className="sr-only">
             Reservadas a partir de
           </label>
-          <input id="res-from" type="date" value={params.get("de") ?? ""} onChange={(e) => setParam({ de: e.target.value || null })} title="Reservadas a partir de" className="h-10 w-full rounded-md border border-slate-300 bg-white px-2 text-sm" />
+          <input id="res-from" key={clears} type="date" value={fromText} onChange={(e) => setFromText(e.target.value)} title="Reservadas a partir de" className="h-10 w-full rounded-md border border-slate-300 bg-white px-2 text-sm" />
         </div>
         <div>
           <label htmlFor="res-to" className="sr-only">
             Reservadas até
           </label>
-          <input id="res-to" type="date" value={params.get("ate") ?? ""} onChange={(e) => setParam({ ate: e.target.value || null })} title="Reservadas até" className="h-10 w-full rounded-md border border-slate-300 bg-white px-2 text-sm" />
+          <input id="res-to" key={clears} type="date" value={toText} onChange={(e) => setToText(e.target.value)} title="Reservadas até" className="h-10 w-full rounded-md border border-slate-300 bg-white px-2 text-sm" />
         </div>
+        <Button variant="ghost" className="justify-self-start" onClick={clearFilters}>
+          Limpar filtros
+        </Button>
       </div>
 
       {loadError && !data ? (
@@ -298,7 +278,7 @@ export function ReservationsPage() {
             </table>
           </div>
           <div className="border-t border-slate-100 px-3 py-2">
-            <Pagination page={data.page} totalPages={data.totalPages} total={data.total} onPage={(p) => setParam({ pagina: p > 1 ? String(p) : null }, false)} disabled={loading} />
+            <Pagination page={data.page} totalPages={data.totalPages} total={data.total} onPage={(p) => update({ pagina: p > 1 ? String(p) : "" })} disabled={loading} />
           </div>
         </div>
       )}

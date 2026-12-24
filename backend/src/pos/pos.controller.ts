@@ -1,10 +1,12 @@
-import { Body, Controller, Delete, Get, HttpCode, Inject, Param, ParseIntPipe, Post, Query, UseFilters } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Header, HttpCode, Inject, Param, ParseIntPipe, Post, Query, UseFilters } from '@nestjs/common';
 import type { AuthenticatedUser } from '../auth/auth.types.js';
 import { CurrentUser } from '../auth/decorators/current-user.decorator.js';
 import { Roles } from '../auth/decorators/roles.decorator.js';
 import { CatalogErrorsFilter } from '../catalog/shared/catalog-errors.filter.js';
-import { CartQuoteDto, ConfirmResumeDto, HoldSaleDto, PosLookupQuery, PosProductsQuery, ResumeDto } from './pos.dto.js';
+import { AuthorizeDiscountDto, ConfirmResumeDto, FinalizeSaleDto, HoldSaleDto, ListSalesQuery, PosLookupQuery, PosProductsQuery, PosQuoteDto, ResumeDto } from './pos.dto.js';
+import { PosAuthorizationService } from './pos-authorization.service.js';
 import { PosHeldSalesService } from './pos-held-sales.service.js';
+import { PosSalesService } from './pos-sales.service.js';
 import { POS_ROLES } from './pos.permissions.js';
 import { PosService } from './pos.service.js';
 
@@ -12,7 +14,8 @@ import { PosService } from './pos.service.js';
  * PDV (in-store counter). OWNER, MANAGER and SELLER; the operator is always
  * the authenticated session. Payloads carry commercial data only (effective
  * prices and availability): never costs, margins or profit, for any role.
- * Nothing here changes stock: no reservation, withdrawal or movement.
+ * Stock and money change ONLY in POST /pos/sales (finalization, one
+ * transaction); every other route is read only or limited to held sales.
  */
 @UseFilters(CatalogErrorsFilter)
 @Roles(...POS_ROLES)
@@ -21,6 +24,8 @@ export class PosController {
   constructor(
     @Inject(PosService) private readonly pos: PosService,
     @Inject(PosHeldSalesService) private readonly held: PosHeldSalesService,
+    @Inject(PosSalesService) private readonly sales: PosSalesService,
+    @Inject(PosAuthorizationService) private readonly authorizations: PosAuthorizationService,
   ) {}
 
   @Get('products')
@@ -46,8 +51,50 @@ export class PosController {
   /** Server-side cart: prices, availability and discount recomputed. Read only. */
   @Post('cart/quote')
   @HttpCode(200)
-  quote(@Body() dto: CartQuoteDto, @CurrentUser() user: AuthenticatedUser) {
+  quote(@Body() dto: PosQuoteDto, @CurrentUser() user: AuthenticatedUser) {
     return this.pos.quote(dto, user);
+  }
+
+  /**
+   * Manager authorization of the discount of this cart, inside the PDV: the
+   * authorizer's credentials are checked and discarded; no session is issued.
+   * Returns a single-use token valid for 2 minutes (kept in memory by the client).
+   */
+  @Post('discount-authorizations')
+  @Header('Cache-Control', 'no-store')
+  authorize(@Body() dto: AuthorizeDiscountDto, @CurrentUser() user: AuthenticatedUser) {
+    return this.authorizations.authorize(dto, user);
+  }
+
+  /** Sale finalization: order, items, stock exit, payments and drawer cash in ONE transaction (idempotent). */
+  @Post('sales')
+  @Header('Cache-Control', 'no-store')
+  finalize(@Body() dto: FinalizeSaleDto, @CurrentUser() user: AuthenticatedUser) {
+    return this.sales.finalize(dto, user);
+  }
+
+  /**
+   * Recovery after a lost finalization response (page refresh, dropped
+   * connection): IN_PROGRESS | COMPLETED (with the sale) | NOT_FOUND. Only the
+   * operator who sent the attempt; read only (never finalizes or charges).
+   */
+  @Get('sale-attempts/:key')
+  @Header('Cache-Control', 'no-store')
+  saleAttempt(@Param('key') key: string, @CurrentUser() user: AuthenticatedUser) {
+    return this.sales.attempt(key, user);
+  }
+
+  /** PDV sales: OWNER/MANAGER all; SELLER only the ones they operated or that are attributed to them. */
+  @Get('sales')
+  @Header('Cache-Control', 'no-store')
+  salesList(@Query() q: ListSalesQuery, @CurrentUser() user: AuthenticatedUser) {
+    return this.sales.list(q, user);
+  }
+
+  @Get('sales/:id')
+  @Header('Cache-Control', 'no-store')
+  sale(@Param('id', ParseIntPipe) id: number, @CurrentUser() user: AuthenticatedUser) {
+    return this.sales.detail(id, user);
   }
 
   @Get('held-sales')

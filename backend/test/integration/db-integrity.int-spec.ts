@@ -10,6 +10,8 @@
  */
 import { readFileSync } from 'node:fs';
 import { opt } from '../../src/catalog/shared/catalog-db';
+import { pgFailure } from '../../src/catalog/shared/db-errors';
+import { StockService } from '../../src/catalog/stock/stock.service';
 import { resolve } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
@@ -40,6 +42,7 @@ let countsBefore: Record<string, number | null>;
 const STOCK_MANAGEMENT = '20261221T0335_stock_management';
 const RESERVATION_INTEGRITY = '20261221T0411_stock_reservation_integrity';
 const CASH_SESSIONS = '20261221T1858_pos_cash_sessions';
+const PDV_SALES = '20261221T2206_pos_sales_payments';
 /** Migration state of the connected database, from the migrations' schema postchecks. */
 let state: MigrationState;
 /** StockOperation + new StockMovement columns (stock_management) present. */
@@ -109,10 +112,10 @@ describe('PostgreSQL integrity (loja_roupa)', () => {
         .toArray(),
     );
 
-  it('T02 - existem exatamente as 20 tabelas esperadas no schema public', async (ctx) => {
+  it('T02 - existem exatamente as 21 tabelas esperadas no schema public', async (ctx) => {
     if (!state.allApplied) return ctx.skip(requires(LATEST_MIGRATION));
     const rows = await publicTables();
-    expect(EXPECTED_TABLES).toHaveLength(20);
+    expect(EXPECTED_TABLES).toHaveLength(21);
     expect(rows.map((r) => r.name).sort()).toEqual([...EXPECTED_TABLES].sort());
   });
 
@@ -303,8 +306,17 @@ describe('PostgreSQL integrity (loja_roupa)', () => {
       await expectDbError(
         tx,
         () => exec(tx, tx.raw.sql`INSERT INTO "Payment"("orderId", method, amount, "idempotencyKey") VALUES (${missing}, ${'PIX'}, ${'1.00'}, ${uid('pay')})`),
-        { sqlState: foreignKeyViolation, constraint: 'Payment_orderId_fkey' },
+        // With the sales migration, payment_pdv_sale_guard (BEFORE INSERT) refuses it first, with the same SQLSTATE.
+        { sqlState: foreignKeyViolation, constraint: state.isApplied(PDV_SALES) ? 'payment_pdv_sale_guard' : 'Payment_orderId_fkey' },
       );
+      // The foreign key itself is still there, validated and pointing to Order, behind the guard.
+      const fks = await tx.query(
+        tx.raw.sql`SELECT confrelid::regclass::text AS target, convalidated AS valid FROM pg_constraint
+            WHERE contype = 'f' AND conrelid = '"public"."Payment"'::regclass AND conname ~ '^Payment_orderId_fkey(_[0-9a-f]{8})?$'`
+          .returnsRow({ target: 'pg/text@1', valid: 'pg/bool@1' })
+          .build(),
+      );
+      expect(fks.map((r) => ({ ...r }))).toEqual([{ target: '"Order"', valid: true }]);
       await expectDbError(
         tx,
         () => exec(tx, tx.raw.sql`INSERT INTO "StockReservation"("orderId", "variantId", quantity) VALUES (${o}, ${missing}, ${1})`),
@@ -536,12 +548,18 @@ describe('PostgreSQL integrity (loja_roupa)', () => {
       // Opening data is immutable even while open.
       await expectDbError(tx, () => exec(tx, tx.raw.sql`UPDATE "CashSession" SET "openingAmount" = 1 WHERE id = ${s1}`), { sqlState: '55000' });
 
+      // From PDV_SALES on, a closing also records the net cash sales (0 here) and the guard checks the totals.
+      const withSales = state.isApplied(PDV_SALES);
       const close = (expected: string, counted: string, difference: string, note: string | null, blind = false) =>
         exec(
           tx,
-          tx.raw.sql`UPDATE "CashSession" SET status = 'CLOSED', "closedById" = ${user}, "closedAt" = now(), "closingKey" = ${key()}, "closingHash" = ${hash},
-              "suppliesTotal" = ${'50.00'}, "withdrawalsTotal" = ${'0.00'}, "expectedAmount" = ${expected}, "countedAmount" = ${counted}, difference = ${difference},
-              "closingNote" = ${opt(note, 'pg/text@1')}::text, "blindClose" = ${blind} WHERE id = ${s1}`,
+          withSales
+            ? tx.raw.sql`UPDATE "CashSession" SET status = 'CLOSED', "closedById" = ${user}, "closedAt" = now(), "closingKey" = ${key()}, "closingHash" = ${hash},
+                "suppliesTotal" = ${'50.00'}, "withdrawalsTotal" = ${'0.00'}, "cashSalesTotal" = ${'0.00'}, "expectedAmount" = ${expected}, "countedAmount" = ${counted},
+                difference = ${difference}, "closingNote" = ${opt(note, 'pg/text@1')}::text, "blindClose" = ${blind} WHERE id = ${s1}`
+            : tx.raw.sql`UPDATE "CashSession" SET status = 'CLOSED', "closedById" = ${user}, "closedAt" = now(), "closingKey" = ${key()}, "closingHash" = ${hash},
+                "suppliesTotal" = ${'50.00'}, "withdrawalsTotal" = ${'0.00'}, "expectedAmount" = ${expected}, "countedAmount" = ${counted}, difference = ${difference},
+                "closingNote" = ${opt(note, 'pg/text@1')}::text, "blindClose" = ${blind} WHERE id = ${s1}`,
         );
       // Server math is enforced by the database too.
       await expectDbError(tx, () => close('140.00', '140.00', '0.00', null), { sqlState: checkViolation, constraint: 'cash_session_closing_math' });
@@ -555,6 +573,317 @@ describe('PostgreSQL integrity (loja_roupa)', () => {
       await expectDbError(tx, () => move(s1, 'SUPPLY', '1.00'), { sqlState: '55000' });
       // A new, sequential session may open after closing.
       expect(await openSession()).toBeGreaterThan(s1);
+    });
+  });
+  it('T21 - venda do PDV: só em caixa aberto, construída e selada uma única vez, histórico imutável, nada acrescentado depois', async (ctx) => {
+    if (!state.isApplied(PDV_SALES)) return ctx.skip(requires(PDV_SALES));
+    await withRollback(async (tx) => {
+      const user = await createUser(tx);
+      const other = await createUser(tx);
+      const product = await createProduct(tx);
+      const variant = await createVariant(tx, product);
+      const k = () => `${TAG}_${uid('k').replace(/[^A-Za-z0-9_-]/g, '')}`.slice(0, 90);
+      const hash = 'b'.repeat(64);
+      const [open] = await tx.query(tx.raw.sql`SELECT count(*)::int AS n FROM "CashSession" WHERE status = 'OPEN'`.returnsRow({ n: 'pg/int4@1' }).build());
+      if (open!.n > 0) return ctx.skip('existe um caixa aberto no banco de desenvolvimento');
+      const session = await insertId(tx, tx.raw.sql`INSERT INTO "CashSession"("openingAmount", "openedById", "openKey", "openHash") VALUES (${'10.00'}, ${user}, ${k()}, ${hash}) RETURNING id`);
+      const sale = (sessionId: number, o: { total?: string; discount?: string; reason?: string | null; type?: string | null; value?: string | null; status?: string; completedAt?: 'now' | 'past' } = {}) =>
+        insertId(
+          tx,
+          o.completedAt === 'past'
+            ? tx.raw.sql`INSERT INTO "Order"("idempotencyKey", "requestHash", channel, status, "paymentStatus", "sellerId", "cashierId", "cashSessionId", subtotal, "discountTotal", total, "completedAt")
+                VALUES (${k()}, ${hash}, 'PDV', 'PENDING', 'PAID', ${user}, ${user}, ${sessionId}, ${'50.00'}, ${'0.00'}, ${'50.00'}, now() - interval '1 second') RETURNING id`
+            : tx.raw.sql`INSERT INTO "Order"("idempotencyKey", "requestHash", channel, status, "paymentStatus", "sellerId", "cashierId", "cashSessionId", subtotal, "discountTotal", total,
+                "discountType", "discountValue", "discountReason", "completedAt")
+              VALUES (${k()}, ${hash}, 'PDV', ${o.status ?? 'PENDING'}, 'PAID', ${user}, ${user}, ${sessionId}, ${'50.00'}, ${o.discount ?? '0.00'}, ${o.total ?? '50.00'},
+                ${opt(o.type ?? null, 'pg/text@1')}::text, ${opt(o.value ?? null, 'pg/text@1')}::numeric, ${opt(o.reason ?? null, 'pg/text@1')}::text, now()) RETURNING id`,
+        );
+      // Totals are checked by the database: total = subtotal − discount; > 20% needs a reason; discount needs type/value.
+      await expectDbError(tx, () => sale(session, { total: '49.00' }), { sqlState: checkViolation, constraint: 'order_pdv_sale_consistent' });
+      await expectDbError(tx, () => sale(session, { total: '35.00', discount: '15.00', type: 'AMOUNT', value: '15.00' }), { sqlState: checkViolation, constraint: 'order_discount_reason_valid' });
+      await expectDbError(tx, () => sale(session, { total: '45.00', discount: '5.00' }), { sqlState: checkViolation, constraint: 'order_discount_input_valid' });
+      // Created only IN CONSTRUCTION, with the server's time (never sealed at insert, never backdated).
+      await expectDbError(tx, () => sale(session, { status: 'COMPLETED' }), { sqlState: '55000' });
+      await expectDbError(tx, () => sale(session, { completedAt: 'past' }), { sqlState: '55000' });
+      const o = await sale(session);
+
+      const item = (orderId: number) =>
+        insertId(
+          tx,
+          tx.raw.sql`INSERT INTO "OrderItem"(type, quantity, "unitPrice", "totalPrice", "productName", "orderId", "productId") VALUES ('SIMPLE', 1, ${'50.00'}, ${'50.00'}, ${'Peça'}, ${orderId}, ${product}) RETURNING id`,
+        );
+      const itemVariant = (itemId: number) =>
+        insertId(
+          tx,
+          tx.raw.sql`INSERT INTO "OrderItemVariant"(quantity, sku, "productName", color, size, "unitCost", "allocatedTotal", "orderItemId", "variantId")
+            VALUES (1, ${'SKU'}, ${'Peça'}, ${'Azul'}, ${'M'}, ${'40.00'}, ${'50.00'}, ${itemId}, ${variant}) RETURNING id`,
+        );
+      const pay = (orderId: number, method: string, amount: string, received: string | null, change: string) =>
+        insertId(
+          tx,
+          tx.raw.sql`INSERT INTO "Payment"("idempotencyKey", method, status, amount, "receivedAmount", "changeAmount", "paidAt", "orderId", "receivedById")
+            VALUES (${k()}, ${method}, 'CONFIRMED', ${amount}, ${opt(received, 'pg/text@1')}::numeric, ${change}, now(), ${orderId}, ${user}) RETURNING id`,
+        );
+      const receipt = (orderId: number, paymentId: number, amount: string, sessionId = session) =>
+        exec(
+          tx,
+          tx.raw.sql`INSERT INTO "CashMovement"("sessionId", type, amount, reason, "userId", "idempotencyKey", "requestHash", "orderId", "paymentId")
+            VALUES (${sessionId}, 'SALE', ${amount}, ${'Venda PDV'}, ${user}, ${k()}, ${hash}, ${orderId}, ${paymentId})`,
+        );
+      const itemId = await item(o);
+      await itemVariant(itemId);
+      await expectDbError(
+        tx,
+        () => exec(tx, tx.raw.sql`INSERT INTO "Payment"("idempotencyKey", method, status, amount, "orderId", "externalId") VALUES (${k()}, 'CREDIT', 'CONFIRMED', ${'1.00'}, ${o}, ${'4111111111111111'})`),
+        { sqlState: checkViolation },
+      );
+      const cashPay = await pay(o, 'CASH', '30.00', '50.00', '20.00');
+      const pixPay = await pay(o, 'PIX', '20.00', null, '0.00');
+      // Only the NET cash of a CASH payment of this session enters the drawer; Pix never does.
+      await expectDbError(tx, () => receipt(o, cashPay, '50.00'), { sqlState: '55000' });
+      await expectDbError(tx, () => receipt(o, pixPay, '20.00'), { sqlState: '55000' });
+      await expectDbError(
+        tx,
+        () => exec(tx, tx.raw.sql`INSERT INTO "CashMovement"("sessionId", type, amount, reason, "userId", "idempotencyKey", "requestHash") VALUES (${session}, 'SALE', ${'1.00'}, ${'x'}, ${user}, ${k()}, ${hash})`),
+        { sqlState: '55000', constraint: 'cash_movement_guard' }, // SALE without a payment: the guard (BEFORE INSERT) refuses it before the CHECK
+      );
+      // The CHECK covers the opposite: only a SALE may be linked to an order and a payment.
+      await expectDbError(
+        tx,
+        () =>
+          exec(
+            tx,
+            tx.raw.sql`INSERT INTO "CashMovement"("sessionId", type, amount, reason, "userId", "idempotencyKey", "requestHash", "orderId", "paymentId")
+              VALUES (${session}, 'SUPPLY', ${'30.00'}, ${'x'}, ${user}, ${k()}, ${hash}, ${o}, ${cashPay})`,
+          ),
+        { sqlState: checkViolation, constraint: 'cash_movement_sale_link' },
+      );
+      await receipt(o, cashPay, '30.00');
+      // Duplicate drawer entry for the same payment.
+      await expectDbError(tx, () => receipt(o, cashPay, '30.00'), { sqlState: uniqueViolation });
+
+      // Sealed once (PENDING → COMPLETED), never back to construction.
+      await exec(tx, tx.raw.sql`UPDATE "Order" SET status = 'COMPLETED' WHERE id = ${o}`);
+      await expectDbError(tx, () => exec(tx, tx.raw.sql`UPDATE "Order" SET status = 'PENDING' WHERE id = ${o}`), { sqlState: '55000' });
+      // Nothing can be added to a sealed sale — the rule is its state, not a clock, so it holds even inside
+      // the same transaction and in the same millisecond (other transactions: PV16).
+      await expectDbError(tx, () => item(o), { sqlState: '55000' });
+      await expectDbError(tx, () => itemVariant(itemId), { sqlState: '55000' });
+      await expectDbError(tx, () => pay(o, 'DEBIT', '1.00', null, '0.00'), { sqlState: '55000' });
+      const o3 = await sale(session);
+      const cash3 = await pay(o3, 'CASH', '50.00', '50.00', '0.00');
+      await exec(tx, tx.raw.sql`UPDATE "Order" SET status = 'COMPLETED' WHERE id = ${o3}`);
+      await expectDbError(tx, () => receipt(o3, cash3, '50.00'), { sqlState: '55000' });
+
+      // History is immutable (status changes stay possible for future cancellations).
+      await expectDbError(tx, () => exec(tx, tx.raw.sql`UPDATE "Order" SET total = ${'1.00'}, subtotal = ${'1.00'} WHERE id = ${o}`), { sqlState: '55000' });
+      await exec(tx, tx.raw.sql`UPDATE "Order" SET notes = ${'observação'} WHERE id = ${o}`);
+      await expectDbError(tx, () => exec(tx, tx.raw.sql`UPDATE "Payment" SET amount = ${'1.00'} WHERE id = ${pixPay}`), { sqlState: '55000' });
+      await expectDbError(tx, () => exec(tx, tx.raw.sql`UPDATE "OrderItem" SET quantity = 2 WHERE id = ${itemId}`), { sqlState: '55000' });
+      // DELETE: refused by the privileges of the app role or, failing those, by the guard trigger.
+      const refused = async (run: () => Promise<unknown>) => {
+        await exec(tx, tx.raw.sql`SAVEPOINT t21_sp`);
+        let err: unknown = null;
+        try {
+          await run();
+        } catch (e) {
+          err = e;
+        }
+        await exec(tx, tx.raw.sql`ROLLBACK TO SAVEPOINT t21_sp`);
+        expect(['42501', '55000']).toContain(pgFailure(err)?.sqlState);
+      };
+      await refused(() => exec(tx, tx.raw.sql`DELETE FROM "Payment" WHERE id = ${pixPay}`));
+      await refused(() => exec(tx, tx.raw.sql`DELETE FROM "Order" WHERE id = ${o}`));
+
+      // Closing: totals must match the movements (net cash sales included).
+      const closeWith = (sales: string, expected: string) =>
+        exec(
+          tx,
+          tx.raw.sql`UPDATE "CashSession" SET status = 'CLOSED', "closedById" = ${user}, "closedAt" = now(), "closingKey" = ${k()}, "closingHash" = ${hash},
+              "suppliesTotal" = ${'0.00'}, "withdrawalsTotal" = ${'0.00'}, "cashSalesTotal" = ${sales}, "expectedAmount" = ${expected}, "countedAmount" = ${expected},
+              difference = ${'0.00'}, "blindClose" = false WHERE id = ${session}`,
+        );
+      await expectDbError(tx, () => closeWith('0.00', '10.00'), { sqlState: '55000' });
+      await expectDbError(tx, () => closeWith('30.00', '10.00'), { sqlState: checkViolation, constraint: 'cash_session_closing_math' });
+      await closeWith('30.00', '40.00');
+      // No sale in a closed session.
+      await expectDbError(tx, () => sale(session), { sqlState: '55000' });
+
+      // Authorization: single use, bound, never deleted.
+      const s2 = await insertId(tx, tx.raw.sql`INSERT INTO "CashSession"("openingAmount", "openedById", "openKey", "openHash") VALUES (${'0.00'}, ${user}, ${k()}, ${hash}) RETURNING id`);
+      const auth = (role: string, amount: string, reason: string | null, operator = user) =>
+        insertId(
+          tx,
+          tx.raw.sql`INSERT INTO "PosDiscountAuthorization"("tokenHash", "operatorId", "authorizerId", "authorizerRole", "sellerId", "cashSessionId", "approvalHash",
+              subtotal, "discountType", "discountValue", "discountAmount", "discountReason", "expiresAt")
+            VALUES (${'c'.repeat(64)}, ${operator}, ${other}, ${role}, ${user}, ${s2}, ${hash}, ${'100.00'}, 'AMOUNT', ${amount}, ${amount}, ${opt(reason, 'pg/text@1')}::text,
+              now() + interval '2 minutes') RETURNING id`,
+        );
+      await expectDbError(tx, () => auth('MANAGER', '20.01', 'motivo'), { sqlState: checkViolation, constraint: 'pos_authorization_above_manager_limit' });
+      await expectDbError(tx, () => auth('OWNER', '20.01', null), { sqlState: checkViolation, constraint: 'pos_authorization_above_manager_limit' });
+      await expectDbError(tx, () => auth('MANAGER', '10.00', null, other), { sqlState: checkViolation, constraint: 'pos_authorization_authorizer_valid' });
+      const a = await auth('MANAGER', '10.00', null);
+      const o2 = await sale(s2);
+      await exec(tx, tx.raw.sql`UPDATE "PosDiscountAuthorization" SET "usedAt" = clock_timestamp(), "usedFor" = 'SALE', "orderId" = ${o2} WHERE id = ${a}`);
+      await expectDbError(tx, () => exec(tx, tx.raw.sql`UPDATE "PosDiscountAuthorization" SET "usedAt" = clock_timestamp(), "usedFor" = 'SALE', "orderId" = ${o} WHERE id = ${a}`), { sqlState: '55000' });
+      await expectDbError(tx, () => exec(tx, tx.raw.sql`DELETE FROM "PosDiscountAuthorization" WHERE id = ${a}`), { sqlState: insufficientPrivilege });
+      const [priv] = await tx.query(
+        tx.raw.sql`SELECT has_table_privilege('"public"."PosDiscountAuthorization"', 'DELETE') AS d, has_table_privilege('"public"."PosDiscountAuthorization"', 'UPDATE') AS u`
+          .returnsRow({ d: 'pg/bool@1', u: 'pg/bool@1' })
+          .build(),
+      );
+      expect(priv).toEqual({ d: false, u: true });
+      // (The half-built orders above are never committed: this test only checks the immediate guards.
+      //  The deferred financial integrity of complete sales is T22.)
+    });
+  });
+
+  it('T22 - integridade financeira adiada (pdv_sale_integrity): cada caso é AVALIADO com SET CONSTRAINTS IMMEDIATE antes do rollback', async (ctx) => {
+    if (!state.isApplied(PDV_SALES)) return ctx.skip(requires(PDV_SALES));
+    await withRollback(async (tx) => {
+      // The protection exists as a deferrable, initially deferred constraint trigger on Order.
+      const [trg] = await tx.query(
+        tx.raw.sql`SELECT tgdeferrable AS d, tginitdeferred AS i, tgconstraint <> 0 AS c FROM pg_trigger WHERE tgname = 'pdv_sale_integrity' AND NOT tgisinternal`
+          .returnsRow({ d: 'pg/bool@1', i: 'pg/bool@1', c: 'pg/bool@1' })
+          .build(),
+      );
+      expect(trg).toEqual({ d: true, i: true, c: true });
+      const [open] = await tx.query(tx.raw.sql`SELECT count(*)::int AS n FROM "CashSession" WHERE status = 'OPEN'`.returnsRow({ n: 'pg/int4@1' }).build());
+      if (open!.n > 0) return ctx.skip('existe um caixa aberto no banco de desenvolvimento');
+
+      const user = await createUser(tx);
+      const product = await createProduct(tx);
+      const v1 = await createVariant(tx, product, { physical: 50 });
+      const v2 = await createVariant(tx, product, { physical: 50, size: 'G' });
+      const k = () => `${TAG}_${uid('k').replace(/[^A-Za-z0-9_-]/g, '')}`.slice(0, 90);
+      const hash = 'd'.repeat(64);
+      const session = await insertId(tx, tx.raw.sql`INSERT INTO "CashSession"("openingAmount", "openedById", "openKey", "openHash") VALUES (${'10.00'}, ${user}, ${k()}, ${hash}) RETURNING id`);
+      const stock = new StockService();
+
+      type Line = { type?: 'SIMPLE' | 'KIT'; quantity?: number; unit: string; total?: string; parts: { variant: number; quantity: number; allocated: string }[]; exit?: boolean };
+      type Pay = { method: 'CASH' | 'PIX' | 'DEBIT' | 'CREDIT'; amount: string; received?: string; change?: string; installments?: number; receipt?: string | string[] };
+      type Case = { subtotal: string; discount?: string; total: string; lines: Line[]; payments: Pay[]; seal?: boolean; discountType?: string; discountValue?: string; reason?: string };
+
+      /** Builds one sale inside a savepoint, forces the deferred check NOW, and always rolls the savepoint back. */
+      async function run(c: Case): Promise<{ stage: 'ok' | 'build' | 'check'; sqlState?: string; constraint?: string }> {
+        await exec(tx, tx.raw.sql`SAVEPOINT t22`);
+        let stage: 'build' | 'check' = 'build';
+        try {
+          const orderId = await insertId(
+            tx,
+            tx.raw.sql`INSERT INTO "Order"("idempotencyKey", "requestHash", channel, status, "paymentStatus", "sellerId", "cashierId", "cashSessionId", subtotal, "discountTotal", total,
+                "discountType", "discountValue", "discountReason", "completedAt")
+              VALUES (${k()}, ${hash}, 'PDV', 'PENDING', 'PAID', ${user}, ${user}, ${session}, ${c.subtotal}, ${c.discount ?? '0.00'}, ${c.total},
+                ${opt(c.discountType ?? null, 'pg/text@1')}::text, ${opt(c.discountValue ?? null, 'pg/text@1')}::numeric, ${opt(c.reason ?? null, 'pg/text@1')}::text, now()) RETURNING id`,
+          );
+          for (const l of c.lines) {
+            const q = l.quantity ?? 1;
+            const itemId = await insertId(
+              tx,
+              tx.raw.sql`INSERT INTO "OrderItem"(type, quantity, "unitPrice", "totalPrice", "productName", "orderId", "productId")
+                VALUES (${l.type ?? 'SIMPLE'}, ${q}, ${l.unit}, ${l.total ?? l.unit}, ${'Peça'}, ${orderId}, ${product}) RETURNING id`,
+            );
+            for (const part of l.parts) {
+              await exec(
+                tx,
+                tx.raw.sql`INSERT INTO "OrderItemVariant"(quantity, sku, "productName", color, size, "unitCost", "allocatedTotal", "orderItemId", "variantId")
+                  VALUES (${part.quantity}, ${'SKU'}, ${'Peça'}, ${'Azul'}, ${'M'}, ${'40.00'}, ${part.allocated}, ${itemId}, ${part.variant})`,
+              );
+              if (l.exit !== false) {
+                const locked = await stock.lockVariants(tx, [part.variant]);
+                await stock.sellAvailable(tx, locked.get(part.variant)!, part.quantity, { userId: user, reason: `${TAG} venda T22`, orderId });
+              }
+            }
+          }
+          for (const p of c.payments) {
+            const paymentId = await insertId(
+              tx,
+              tx.raw.sql`INSERT INTO "Payment"("idempotencyKey", method, status, amount, "receivedAmount", "changeAmount", installments, "paidAt", "orderId", "receivedById")
+                VALUES (${k()}, ${p.method}, 'CONFIRMED', ${p.amount}, ${opt(p.received ?? null, 'pg/text@1')}::numeric, ${p.change ?? '0.00'}, ${p.installments ?? 1}, now(), ${orderId}, ${user}) RETURNING id`,
+            );
+            for (const r of p.receipt === undefined ? [] : Array.isArray(p.receipt) ? p.receipt : [p.receipt]) {
+              await exec(
+                tx,
+                tx.raw.sql`INSERT INTO "CashMovement"("sessionId", type, amount, reason, "userId", "idempotencyKey", "requestHash", "orderId", "paymentId")
+                  VALUES (${session}, 'SALE', ${r}, ${'Venda PDV'}, ${user}, ${k()}, ${hash}, ${orderId}, ${paymentId})`,
+              );
+            }
+          }
+          if (c.seal !== false) await exec(tx, tx.raw.sql`UPDATE "Order" SET status = 'COMPLETED' WHERE id = ${orderId}`);
+          stage = 'check';
+          await exec(tx, tx.raw.sql`SET CONSTRAINTS "public"."pdv_sale_integrity" IMMEDIATE`);
+          return { stage: 'ok' };
+        } catch (e) {
+          const f = pgFailure(e);
+          return { stage, sqlState: f?.sqlState ?? (e instanceof Error ? e.message : 'UNKNOWN'), constraint: f?.constraint };
+        } finally {
+          await exec(tx, tx.raw.sql`ROLLBACK TO SAVEPOINT t22`);
+          await exec(tx, tx.raw.sql`SET CONSTRAINTS "public"."pdv_sale_integrity" DEFERRED`);
+        }
+      }
+      const simple = (unit: string, variant = v1, quantity = 1, total?: string): Line => ({ unit, quantity, total: total ?? unit, parts: [{ variant, quantity, allocated: total ?? unit }] });
+      const rejected = { stage: 'check', sqlState: checkViolation, constraint: 'pdv_sale_integrity' };
+
+      // Valid sales: the check RAN (SET CONSTRAINTS IMMEDIATE) and accepted them.
+      const withChange: Case = { subtotal: '50.00', total: '50.00', lines: [simple('50.00')], payments: [{ method: 'CASH', amount: '50.00', received: '100.00', change: '50.00', receipt: '50.00' }] };
+      expect(await run(withChange)).toEqual({ stage: 'ok' });
+      const mixed: Case = {
+        subtotal: '150.00',
+        total: '150.00',
+        lines: [simple('150.00')],
+        payments: [
+          { method: 'PIX', amount: '60.00' },
+          { method: 'CREDIT', amount: '40.00', installments: 3 },
+          { method: 'CASH', amount: '50.00', received: '100.00', change: '50.00', receipt: '50.00' },
+        ],
+      };
+      expect(await run(mixed)).toEqual({ stage: 'ok' });
+      const free: Case = { subtotal: '50.00', discount: '50.00', total: '0.00', discountType: 'PERCENT', discountValue: '100', reason: 'Cortesia', lines: [simple('50.00')], payments: [] };
+      expect(await run(free)).toEqual({ stage: 'ok' });
+      const kit: Case = {
+        subtotal: '90.00',
+        total: '90.00',
+        lines: [{ type: 'KIT', quantity: 2, unit: '45.00', total: '90.00', parts: [{ variant: v1, quantity: 2, allocated: '60.00' }, { variant: v2, quantity: 2, allocated: '30.00' }] }],
+        payments: [{ method: 'DEBIT', amount: '90.00' }],
+      };
+      expect(await run(kit)).toEqual({ stage: 'ok' });
+
+      // Each valid sale, broken in one detail, is refused by the deferred check: proof that it was evaluated.
+      expect(await run({ ...withChange, payments: [{ method: 'CASH', amount: '40.00', received: '40.00', change: '0.00', receipt: '40.00' }] }), 'pagamentos abaixo do total').toEqual(rejected);
+      expect(await run({ ...withChange, payments: [{ method: 'PIX', amount: '60.00' }] }), 'pagamentos acima do total').toEqual(rejected);
+      expect(await run({ ...withChange, lines: [simple('40.00')] }), 'subtotal incompatível com os itens').toEqual(rejected);
+      expect(await run({ ...kit, lines: [{ ...kit.lines[0]!, parts: [{ variant: v1, quantity: 2, allocated: '60.00' }, { variant: v2, quantity: 2, allocated: '20.00' }] }] }), 'rateio inconsistente').toEqual(rejected);
+      expect(await run({ ...withChange, lines: [simple('25.00', v1, 2, '49.00')] }), 'total da linha ≠ preço × quantidade').toEqual(rejected);
+      expect(await run({ ...withChange, payments: [{ method: 'CASH', amount: '50.00', received: '100.00', change: '50.00' }] }), 'movimento de dinheiro ausente').toEqual(rejected);
+      expect(await run({ ...withChange, payments: [{ method: 'PIX', amount: '25.00' }, { method: 'PIX', amount: '25.00' }] }), 'pagamento duplicado por modalidade').toEqual(rejected);
+      expect(await run({ ...withChange, lines: [{ ...simple('50.00'), exit: false }] }), 'saída de estoque ausente').toEqual(rejected);
+      expect(await run({ ...withChange, seal: false }), 'venda não selada').toEqual(rejected);
+      expect(await run({ ...free, payments: [{ method: 'PIX', amount: '0.01' }] }), 'pagamento artificial em venda integralmente descontada').toMatchObject({ stage: 'check' });
+      // Refused even earlier, by the immediate guards / constraints (never reach the commit):
+      expect(await run({ ...withChange, payments: [{ method: 'CASH', amount: '50.00', received: '100.00', change: '50.00', receipt: ['50.00', '50.00'] }] }), 'movimento duplicado').toMatchObject({
+        stage: 'build',
+        sqlState: uniqueViolation,
+      });
+      expect(await run({ ...withChange, payments: [{ method: 'CASH', amount: '50.00', received: '100.00', change: '50.00', receipt: '40.00' }] }), 'movimento ≠ pagamento').toMatchObject({ stage: 'build', sqlState: '55000' });
+      expect(await run({ ...withChange, payments: [{ method: 'PIX', amount: '50.00', receipt: '50.00' }] }), 'Pix na gaveta').toMatchObject({ stage: 'build', sqlState: '55000' });
+      expect(await run({ ...withChange, payments: [{ method: 'PIX', amount: '50.00', change: '1.00' }] }), 'eletrônico com troco').toMatchObject({ stage: 'build', sqlState: checkViolation });
+
+      // Historical records: orders of other channels and PDV orders without cash session never fire the check;
+      // sessions closed before this migration keep satisfying the replaced closing CHECK.
+      await exec(tx, tx.raw.sql`SAVEPOINT t22h`);
+      const legacy = await createPdvOrder(tx);
+      await exec(tx, tx.raw.sql`INSERT INTO "OrderItem"(type, quantity, "unitPrice", "totalPrice", "productName", "orderId", "productId") VALUES ('SIMPLE', 1, ${'1.00'}, ${'1.00'}, ${'x'}, ${legacy}, ${product})`);
+      await exec(tx, tx.raw.sql`SET CONSTRAINTS "public"."pdv_sale_integrity" IMMEDIATE`);
+      await exec(tx, tx.raw.sql`ROLLBACK TO SAVEPOINT t22h`);
+      await exec(tx, tx.raw.sql`SET CONSTRAINTS "public"."pdv_sale_integrity" DEFERRED`);
+      // Every existing row satisfies the replaced/added CHECKs (all VALIDATED at migration time, none NOT VALID).
+      const [hist] = await tx.query(
+        tx.raw.sql`SELECT count(*)::int AS n FROM pg_constraint c JOIN pg_class t ON t.oid = c.conrelid
+            WHERE t.relname IN ('Order', 'Payment', 'CashSession', 'CashMovement', 'OrderItem', 'OrderItemVariant') AND c.contype = 'c' AND NOT c.convalidated`
+          .returnsRow({ n: 'pg/int4@1' })
+          .build(),
+      );
+      expect(hist!.n).toBe(0);
     });
   });
 });

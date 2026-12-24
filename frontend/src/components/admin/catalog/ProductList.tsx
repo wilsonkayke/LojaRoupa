@@ -2,11 +2,13 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Copy, Eye, EyeOff, Package, Pencil, Plus, Power, Search, View } from "lucide-react";
-import { catalogApi, type Category, type ProductListItem, type ProductPage, type ProductQuery } from "../../../lib/catalog";
+import { catalogApi, type Category, type ProductListItem, type ProductPage } from "../../../lib/catalog";
+import { DEFAULT_PRODUCT_SORT, PRODUCT_SORTS, productFiltersFrom, productQueryFrom } from "../../../lib/catalog-filters";
 import { errorMessage } from "../../../lib/errors";
 import { useAuth } from "../AuthProvider";
+import { useSearchText, useUrlFilters } from "../useUrlFilters";
 import { Button } from "../ui/Button";
 import { ConfirmDialog } from "../ui/Dialog";
 import { Select } from "../ui/Fields";
@@ -14,58 +16,17 @@ import { ActionMenu, Badge, Card, EmptyState, PageHeader, Pagination } from "../
 import { Alert, ErrorState, Spinner } from "../ui/States";
 import { Price, StatusBadge, StockBadge, Thumb, VisibilityBadge } from "./shared";
 
-const PAGE_SIZE = 20;
-const SORTS: Record<string, { label: string; sort: NonNullable<ProductQuery["sort"]>; order: "asc" | "desc" }> = {
-  "name-asc": { label: "Nome (A–Z)", sort: "name", order: "asc" },
-  "name-desc": { label: "Nome (Z–A)", sort: "name", order: "desc" },
-  "updatedAt-desc": { label: "Atualizados recentemente", sort: "updatedAt", order: "desc" },
-  "createdAt-desc": { label: "Cadastrados recentemente", sort: "createdAt", order: "desc" },
-  "salePrice-asc": { label: "Menor preço", sort: "salePrice", order: "asc" },
-  "salePrice-desc": { label: "Maior preço", sort: "salePrice", order: "desc" },
-  "stock-asc": { label: "Menor estoque", sort: "stock", order: "asc" },
-  "stock-desc": { label: "Maior estoque", sort: "stock", order: "desc" },
-};
-
 /** Filters live in the URL, so returning from a product keeps the list as it was. */
-function useFilters() {
-  const params = useSearchParams();
-  const router = useRouter();
-  const pathname = usePathname();
-  const filters = useMemo(
-    () => ({
-      search: params.get("busca") ?? "",
-      categoryId: params.get("categoria") ?? "",
-      status: params.get("situacao") ?? "all",
-      availability: params.get("estoque") ?? "",
-      visibility: params.get("visibilidade") ?? "",
-      type: params.get("tipo") ?? "",
-      sort: SORTS[params.get("ordem") ?? ""] ? (params.get("ordem") as string) : "name-asc",
-      page: Math.max(1, Number(params.get("pagina")) || 1),
-    }),
-    [params],
-  );
-  const update = useCallback(
-    (patch: Partial<Record<"busca" | "categoria" | "situacao" | "estoque" | "visibilidade" | "tipo" | "ordem" | "pagina", string>>) => {
-      const next = new URLSearchParams(params.toString());
-      for (const [k, v] of Object.entries(patch)) {
-        if (v) next.set(k, v);
-        else next.delete(k);
-      }
-      if (!("pagina" in patch)) next.delete("pagina");
-      const qs = next.toString();
-      router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
-    },
-    [params, pathname, router],
-  );
-  return { filters, update };
-}
-
 export function ProductList() {
   const { state } = useAuth();
   const canManage = state.status === "authenticated" && state.user.role !== "SELLER";
   const router = useRouter();
-  const { filters, update } = useFilters();
-  const [searchText, setSearchText] = useState(filters.search);
+  const params = useSearchParams();
+  const { update, clear } = useUrlFilters();
+  const filters = useMemo(() => productFiltersFrom(params, canManage), [params, canManage]);
+  const query = useMemo(() => productQueryFrom(params, canManage), [params, canManage]);
+  const sendSearch = useCallback((busca: string) => void update({ busca }), [update]);
+  const [searchText, setSearchText] = useSearchText(filters.search, sendSearch, 300);
   const [result, setResult] = useState<{ key: string; data?: ProductPage; error?: string } | null>(null);
   const [categories, setCategories] = useState<Category[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
@@ -74,32 +35,10 @@ export function ProductList() {
   const [busyId, setBusyId] = useState<number | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
 
-  // Debounced search → URL.
-  useEffect(() => {
-    if (searchText.trim() === filters.search) return;
-    const t = setTimeout(() => update({ busca: searchText.trim() }), 300);
-    return () => clearTimeout(t);
-  }, [searchText, filters.search, update]);
-
   useEffect(() => {
     catalogApi.listCategories({ status: "active" }).then(setCategories, () => setCategories([]));
   }, []);
 
-  const query = useMemo<ProductQuery>(() => {
-    const sort = SORTS[filters.sort]!;
-    return {
-      search: filters.search || undefined,
-      categoryId: filters.categoryId ? Number(filters.categoryId) : undefined,
-      status: canManage ? (filters.status as ProductQuery["status"]) : undefined,
-      availability: (filters.availability || undefined) as ProductQuery["availability"],
-      visibility: (filters.visibility || undefined) as ProductQuery["visibility"],
-      type: (filters.type || undefined) as ProductQuery["type"],
-      sort: sort.sort,
-      order: sort.order,
-      page: filters.page,
-      pageSize: PAGE_SIZE,
-    };
-  }, [filters, canManage]);
   const requestKey = JSON.stringify([query, reloadKey]);
 
   useEffect(() => {
@@ -119,6 +58,11 @@ export function ProductList() {
   const loadError = !loading ? (result?.error ?? null) : null;
 
   const hasFilters = !!(filters.search || filters.categoryId || filters.availability || filters.visibility || filters.type || filters.status !== "all");
+
+  function clearFilters() {
+    setSearchText("");
+    if (!clear()) setReloadKey((k) => k + 1); // nothing to clear: still a fresh list
+  }
 
   async function run(p: ProductListItem, action: () => Promise<unknown>, done: string) {
     setBusyId(p.id);
@@ -193,6 +137,7 @@ export function ProductList() {
           </div>
           <Select label="Categoria" hideLabel value={filters.categoryId} onChange={(e) => update({ categoria: e.target.value })}>
             <option value="">Todas as categorias</option>
+            {filters.categoryId && !categories.some((c) => String(c.id) === filters.categoryId) && <option value={filters.categoryId}>Categoria #{filters.categoryId}</option>}
             {categories.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name}
@@ -217,13 +162,16 @@ export function ProductList() {
             <option value="site">Visíveis no site</option>
             <option value="store_only">Só loja física</option>
           </Select>
-          <Select label="Ordenação" hideLabel value={filters.sort} onChange={(e) => update({ ordem: e.target.value === "name-asc" ? "" : e.target.value })}>
-            {Object.entries(SORTS).map(([k, s]) => (
+          <Select label="Ordenação" hideLabel value={filters.sort} onChange={(e) => update({ ordem: e.target.value === DEFAULT_PRODUCT_SORT ? "" : e.target.value })}>
+            {Object.entries(PRODUCT_SORTS).map(([k, s]) => (
               <option key={k} value={k}>
                 {s.label}
               </option>
             ))}
           </Select>
+          <Button variant="ghost" className="justify-self-start" onClick={clearFilters}>
+            Limpar filtros
+          </Button>
         </div>
 
         {loadError ? (
@@ -241,7 +189,7 @@ export function ProductList() {
             description={hasFilters ? "Ajuste a pesquisa ou os filtros." : canManage ? "Cadastre o primeiro produto da loja." : undefined}
             action={
               hasFilters ? (
-                <Button variant="secondary" onClick={() => { setSearchText(""); router.replace("/admin/produtos"); }}>
+                <Button variant="secondary" onClick={clearFilters}>
                   Limpar filtros
                 </Button>
               ) : undefined

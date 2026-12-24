@@ -204,6 +204,8 @@ export function CloseCashDialog({ session, onClose, onDone }: { session: CashSes
                 <dd className="text-right tabular-nums">{formatBRL(full.openingAmount)}</dd>
                 <dt className="text-slate-500">Suprimentos</dt>
                 <dd className="text-right tabular-nums">+ {formatBRL(full.suppliesTotal)}</dd>
+                <dt className="text-slate-500">Vendas em dinheiro (líquido)</dt>
+                <dd className="text-right tabular-nums">+ {formatBRL(full.cashSalesTotal)}</dd>
                 <dt className="text-slate-500">Sangrias</dt>
                 <dd className="text-right tabular-nums">− {formatBRL(full.withdrawalsTotal)}</dd>
                 <dt className="font-medium text-slate-900">Saldo esperado</dt>

@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import type { AuthenticatedUser } from '../auth/auth.types.js';
 import { CatalogDb } from '../catalog/shared/catalog-db.js';
 import { pgFailure } from '../catalog/shared/db-errors.js';
@@ -6,6 +6,7 @@ import { collapseSpaces } from '../catalog/shared/normalize.js';
 import { canManageCatalog } from '../catalog/shared/permissions.js';
 import type { Tx } from '../prisma/db-types.js';
 import type { HoldSaleDto } from './pos.dto.js';
+import { PosAuthorizationService } from './pos-authorization.service.js';
 import { PosCartService, STRUCTURAL_ISSUES, type CartLineInput, type CartQuote } from './pos-cart.service.js';
 import { maskPhone, normalizePhone, type DiscountInput } from './pos-pricing.js';
 import { PosRepository, type HeldSaleRow } from './pos.repository.js';
@@ -22,6 +23,8 @@ export type Divergence =
   | { kind: 'PRICE_CHANGED'; name: string; before: string; after: string }
   | { kind: 'ITEM_UNAVAILABLE'; name: string; message: string }
   | { kind: 'DISCOUNT_REMOVED'; message: string }
+  /** The held discount is above this operator's limit: a NEW manager authorization is required to reapply it. */
+  | { kind: 'DISCOUNT_NEEDS_AUTHORIZATION'; message: string; requiredRole: string | null }
   | { kind: 'SELLER_UNAVAILABLE'; message: string }
   | { kind: 'TOTAL_CHANGED'; before: string; after: string };
 
@@ -62,6 +65,8 @@ export class PosHeldSalesService {
     @Inject(CatalogDb) private readonly db: CatalogDb,
     @Inject(PosRepository) private readonly repo: PosRepository,
     @Inject(PosCartService) private readonly cart: PosCartService,
+    // Optional so the held-sale suites can build the service without the authorization flow.
+    @Optional() @Inject(PosAuthorizationService) private readonly authorizations?: PosAuthorizationService,
   ) {}
 
   hold(dto: HoldSaleDto, user: AuthenticatedUser) {
@@ -77,7 +82,18 @@ export class PosHeldSalesService {
 
       const seller = await this.repo.seller(tx, dto.sellerId);
       if (!seller) throw bad('SELLER_INVALID', 'Selecione um vendedor ativo.');
-      const quote = await this.cart.quote(tx, { items: dto.items, discount: dto.discount ?? null }, user);
+      const cartInput = { items: dto.items as CartLineInput[], discount: (dto.discount as DiscountInput | undefined) ?? null };
+      let quote = await this.cart.quote(tx, cartInput, user);
+      // A discount above the operator's limit may be held with a manager authorization,
+      // which is CONSUMED here: the recovery will require a new one.
+      let authorizationId: number | null = null;
+      if (dto.authorization && quote.discount?.error?.code === 'DISCOUNT_REQUIRES_AUTHORIZATION' && this.authorizations) {
+        const cashSessionId = await this.authorizations.openSession(tx);
+        const r = await this.authorizations.check(tx, dto.authorization, { operatorId: user.id, sellerId: seller.id, cashSessionId }, cartInput, user, { lock: true });
+        if (!r.check.ok) PosAuthorizationService.raise(r.check);
+        quote = r.evaluation!.quote;
+        authorizationId = r.check.row.id;
+      }
       const broken = quote.lines.find((l) => l.issues.some((i) => STRUCTURAL_ISSUES.has(i.code)));
       if (broken) throw bad('CART_INVALID', `${broken.name}: ${broken.issues[0]!.message}`);
       this.assertDiscount(quote);
@@ -92,12 +108,14 @@ export class PosHeldSalesService {
         customerPhone,
         discountType: quote.discount ? quote.discount.type : null,
         discountValue: quote.discount ? quote.discount.value : null,
+        discountReason: quote.discount ? quote.discount.reason : null,
         items: JSON.stringify(items),
         itemCount: quote.itemCount,
         pieceCount: quote.pieceCount,
         subtotal: quote.subtotal,
         total: quote.total,
       });
+      if (authorizationId !== null) await this.authorizations!.consume(tx, authorizationId, { heldSaleId: id });
       return this.summary((await this.repo.findHeld(tx, id))!);
     });
   }
@@ -246,7 +264,8 @@ export class PosHeldSalesService {
       ...(variantId !== undefined ? { variantId } : {}),
       ...(components ? { components } : {}),
     }));
-    const discount: DiscountInput | null = row.discountType && row.discountValue ? { type: row.discountType, value: row.discountValue } : null;
+    const discount: DiscountInput | null =
+      row.discountType && row.discountValue ? { type: row.discountType, value: row.discountValue, ...(row.discountReason ? { reason: row.discountReason } : {}) } : null;
     let quote = await this.cart.quote(tx, { items, discount }, user);
 
     const divergences: Divergence[] = [];
@@ -258,8 +277,15 @@ export class PosHeldSalesService {
       for (const issue of line.issues) divergences.push({ kind: 'ITEM_UNAVAILABLE', name: line.name, message: issue.message });
     }
     let keptDiscount = discount;
+    // Above this operator's limit: not reapplied, but offered back pending a NEW authorization
+    // (an authorization is never stored with the held sale, so it can never be reused).
+    let pendingDiscount: (DiscountInput & { requiredRole: string | null }) | null = null;
     if (quote.discount?.error) {
       divergences.push({ kind: 'DISCOUNT_REMOVED', message: `Desconto não reaplicado: ${quote.discount.error.message}` });
+      if (quote.discount.error.code === 'DISCOUNT_REQUIRES_AUTHORIZATION' && discount) {
+        pendingDiscount = { ...discount, requiredRole: quote.discount.requiredRole };
+        divergences.push({ kind: 'DISCOUNT_NEEDS_AUTHORIZATION', message: 'O desconto desta venda exige nova autorização gerencial para ser reaplicado.', requiredRole: quote.discount.requiredRole });
+      }
       keptDiscount = null;
       quote = await this.cart.quote(tx, { items, discount: null }, user);
     }
@@ -277,6 +303,7 @@ export class PosHeldSalesService {
       customerPhoneMasked: maskPhone(row.customerPhone),
       items: quote.lines.map((l) => l.input),
       discount: keptDiscount,
+      pendingDiscount,
       quote,
       divergences,
     };

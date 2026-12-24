@@ -160,6 +160,7 @@ export const EXPECTED_TABLES = [
   'OrderItem',
   'OrderItemVariant',
   'Payment',
+  'PosDiscountAuthorization',
   'PosHeldSale',
   'PrintJob',
   'Product',
@@ -241,6 +242,12 @@ export async function leftoverRows(): Promise<number> {
       db.raw.sql`SELECT count(*)::int AS n FROM "CashMovement" WHERE "idempotencyKey" LIKE ${like} OR reason LIKE ${like}`.returnsRow({ n: 'pg/int4@1' }).build(),
     );
     n += moves[0]!.n;
+  }
+  if (existing.includes('PosDiscountAuthorization')) {
+    const auths = await db.query(
+      db.raw.sql`SELECT count(*)::int AS n FROM "PosDiscountAuthorization" WHERE "discountReason" LIKE ${like}`.returnsRow({ n: 'pg/int4@1' }).build(),
+    );
+    n += auths[0]!.n;
   }
   return n;
 }

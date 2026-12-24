@@ -94,13 +94,13 @@ const manager: AuthenticatedUser = { id: 1, name: 'Gerente', login: 'gerente', r
 const seller: AuthenticatedUser = { id: 2, name: 'Vendedor', login: 'vendedor', role: 'SELLER' };
 
 /** Repository that records the value the service would write, then stops before any SQL. */
-function capturingRepo(session: { openingAmount: string; supplies?: string; withdrawals?: string } = { openingAmount: '0.00' }) {
+function capturingRepo(session: { openingAmount: string; supplies?: string; withdrawals?: string; sales?: string } = { openingAmount: '0.00' }) {
   const written: Record<string, string> = {};
   const repo = {
     findByOpenKey: async () => null,
     findMovementByKey: async () => null,
     lockSession: async () => ({ id: 7, status: 'OPEN', openingAmount: session.openingAmount, closingKey: null, closingHash: null }),
-    totals: async () => ({ supplies: session.supplies ?? '0.00', withdrawals: session.withdrawals ?? '0.00' }),
+    totals: async () => ({ supplies: session.supplies ?? '0.00', withdrawals: session.withdrawals ?? '0.00', sales: session.sales ?? '0.00' }),
     insertSession: async (_tx: unknown, v: { openingAmount: string }) => {
       written['openingAmount'] = v.openingAmount;
       throw STOP;
@@ -185,5 +185,14 @@ describe('caixa: precisão monetária no serviço (antes do PostgreSQL)', () => 
     expect(w.written['amount']).toBeUndefined();
     await expect(new CashService(new NoDb(), w.repo).withdraw(7, { idempotencyKey: KEY, amount: '0.01', reason: 'Sangria' }, manager)).rejects.toBe(STOP);
     expect(w.written['amount']).toBe('0.01');
+  });
+
+  it('vendas em dinheiro (líquidas) entram no saldo esperado da sangria e do fechamento', async () => {
+    const w = capturingRepo({ openingAmount: '10.00', sales: '79.90' });
+    await expect(new CashService(new NoDb(), w.repo).withdraw(7, { idempotencyKey: KEY, amount: '89.91', reason: 'Sangria' }, manager)).rejects.toMatchObject({ response: { code: 'INSUFFICIENT_CASH' } });
+    await expect(new CashService(new NoDb(), w.repo).withdraw(7, { idempotencyKey: KEY, amount: '89.90', reason: 'Sangria' }, manager)).rejects.toBe(STOP);
+    const c = capturingRepo({ openingAmount: '10.00', supplies: '5.00', withdrawals: '2.00', sales: '79.90' });
+    await expect(new CashService(new NoDb(), c.repo).close(7, { idempotencyKey: KEY, countedAmount: '92.90' }, manager)).rejects.toBe(STOP);
+    expect(c.written).toMatchObject({ cashSalesTotal: '79.90', expectedAmount: '92.90', difference: '0.00' });
   });
 });

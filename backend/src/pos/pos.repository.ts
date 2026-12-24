@@ -89,6 +89,7 @@ export interface HeldSaleRow {
   customerPhone: string | null;
   discountType: 'PERCENT' | 'AMOUNT' | null;
   discountValue: string | null;
+  discountReason: string | null;
   items: string;
   itemCount: number;
   pieceCount: number;
@@ -104,6 +105,7 @@ export interface HeldSaleInsert {
   customerPhone: string | null;
   discountType: 'PERCENT' | 'AMOUNT' | null;
   discountValue: string | null;
+  discountReason: string | null;
   items: string;
   itemCount: number;
   pieceCount: number;
@@ -128,6 +130,7 @@ const HELD_COLUMNS = {
   customerPhone: { codecId: 'pg/text@1', nullable: true },
   discountType: { codecId: 'pg/text@1', nullable: true },
   discountValue: { codecId: 'pg/text@1', nullable: true },
+  discountReason: { codecId: 'pg/text@1', nullable: true },
   items: 'pg/text@1',
   itemCount: 'pg/int4@1',
   pieceCount: 'pg/int4@1',
@@ -267,9 +270,9 @@ export class PosRepository {
 
   async insertHeld(tx: Tx, h: HeldSaleInsert): Promise<number> {
     const rows = await tx.query(
-      tx.raw.sql`INSERT INTO "PosHeldSale"("sellerId", "createdById", "customerName", "customerPhone", "discountType", "discountValue", items, "itemCount", "pieceCount", subtotal, total)
+      tx.raw.sql`INSERT INTO "PosHeldSale"("sellerId", "createdById", "customerName", "customerPhone", "discountType", "discountValue", "discountReason", items, "itemCount", "pieceCount", subtotal, total)
           VALUES (${h.sellerId}, ${h.createdById}, ${opt(h.customerName, 'pg/text@1')}::text, ${opt(h.customerPhone, 'pg/text@1')}::text,
-            ${opt(h.discountType, 'pg/text@1')}::text, ${opt(h.discountValue, 'pg/numeric@1')}::numeric, ${h.items}, ${h.itemCount}, ${h.pieceCount},
+            ${opt(h.discountType, 'pg/text@1')}::text, ${opt(h.discountValue, 'pg/numeric@1')}::numeric, ${opt(h.discountReason, 'pg/text@1')}::text, ${h.items}, ${h.itemCount}, ${h.pieceCount},
             ${h.subtotal}::numeric, ${h.total}::numeric)
           RETURNING id`
         .returnsRow({ id: 'pg/int4@1' })
@@ -283,7 +286,7 @@ export class PosRepository {
             CASE WHEN h."claimedAt" IS NULL THEN NULL ELSE to_char(h."claimedAt" AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') END AS "claimedAt",
             h."resumeKey", h."resolvedById",
             h."sellerId", s.name AS "sellerName", s.active AS "sellerActive", h."createdById", c.name AS "createdByName",
-            h."customerName", h."customerPhone", h."discountType", h."discountValue"::text AS "discountValue", h.items, h."itemCount", h."pieceCount",
+            h."customerName", h."customerPhone", h."discountType", h."discountValue"::text AS "discountValue", h."discountReason", h.items, h."itemCount", h."pieceCount",
             h.subtotal::text AS subtotal, h.total::text AS total, to_char(h."createdAt" AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS "createdAt"
           FROM "PosHeldSale" h JOIN "User" s ON s.id = h."sellerId" JOIN "User" c ON c.id = h."createdById" LEFT JOIN "User" cl ON cl.id = h."claimedById"
           WHERE (NOT ${f.openOnly} OR h.status IN ('HELD', 'RESUMING')) AND (${opt(f.id, 'pg/int4@1')}::int IS NULL OR h.id = ${opt(f.id, 'pg/int4@1')}::int)

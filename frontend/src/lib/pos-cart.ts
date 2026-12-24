@@ -14,6 +14,8 @@ export interface CartLineInput {
 export interface DiscountInput {
   type: "PERCENT" | "AMOUNT";
   value: string;
+  /** Required above 20% (and for 100%, OWNER only). */
+  reason?: string;
 }
 
 export const MAX_LINE_QUANTITY = 1000;

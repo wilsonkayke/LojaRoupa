@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { groupLines, lineKey } from './pos-cart.service.js';
-import { aggregateNeeds, effectiveUnitCents, evaluateDiscount, maskPhone, normalizePhone } from './pos-pricing.js';
+import { aggregateNeeds, effectiveUnitCents, evaluateDiscount, maskPhone, minimumRoleFor, moneyLimitIssues, normalizePhone } from './pos-pricing.js';
 
 const c = (v: string) => BigInt(Math.round(Number(v) * 100));
 
@@ -39,13 +39,35 @@ describe('PDV — desconto', () => {
     expect(evaluateDiscount(c('19.99'), { type: 'PERCENT', value: '5' }, 'SELLER').amountCents).toBe(99n);
   });
 
+  // Sprint 08.3.1 (regra aprovada): MANAGER passa de 100% para 20%; acima de 20% só OWNER e com justificativa.
+  // A cobertura anterior (acima de 5%, nunca acima do subtotal) continua para os dois perfis.
   it('OWNER e MANAGER concedem acima de 5%, nunca acima do subtotal', () => {
     for (const role of ['OWNER', 'MANAGER'] as const) {
-      expect(evaluateDiscount(c('200.00'), { type: 'PERCENT', value: '30' }, role).amountCents).toBe(6000n);
-      expect(evaluateDiscount(c('200.00'), { type: 'AMOUNT', value: '200.00' }, role).error).toBeNull();
+      expect(evaluateDiscount(c('200.00'), { type: 'PERCENT', value: '20' }, role).amountCents).toBe(4000n);
       expect(evaluateDiscount(c('200.00'), { type: 'AMOUNT', value: '200.01' }, role).error?.code).toBe('DISCOUNT_EXCEEDS_SUBTOTAL');
       expect(evaluateDiscount(c('200.00'), { type: 'PERCENT', value: '100.01' }, role).error?.code).toBe('DISCOUNT_EXCEEDS_SUBTOTAL');
     }
+    expect(evaluateDiscount(c('200.00'), { type: 'PERCENT', value: '30', reason: 'Peça com defeito' }, 'OWNER').amountCents).toBe(6000n);
+    expect(evaluateDiscount(c('200.00'), { type: 'AMOUNT', value: '200.00', reason: 'Brinde' }, 'OWNER').error).toBeNull();
+  });
+
+  it('MANAGER: até 20% exatos; acima exige OWNER; acima de 20% exige justificativa', () => {
+    expect(evaluateDiscount(c('200.00'), { type: 'AMOUNT', value: '40.00' }, 'MANAGER').error).toBeNull();
+    const above = evaluateDiscount(c('200.00'), { type: 'AMOUNT', value: '40.01', reason: 'Avaria' }, 'MANAGER');
+    expect(above).toMatchObject({ amountCents: 0n, requestedCents: 4001n, requiredRole: 'OWNER', error: { code: 'DISCOUNT_REQUIRES_AUTHORIZATION' } });
+    expect(evaluateDiscount(c('200.00'), { type: 'AMOUNT', value: '40.01' }, 'OWNER').error?.code).toBe('DISCOUNT_REASON_REQUIRED');
+    expect(evaluateDiscount(c('200.00'), { type: 'PERCENT', value: '100', reason: '   ' }, 'OWNER').error?.code).toBe('DISCOUNT_REASON_REQUIRED');
+    expect(evaluateDiscount(c('200.00'), { type: 'PERCENT', value: '100', reason: ' Cortesia  da loja ' }, 'OWNER')).toMatchObject({ amountCents: 20000n, reason: 'Cortesia da loja', error: null });
+    expect(evaluateDiscount(c('200.00'), { type: 'PERCENT', value: '100', reason: 'x' }, 'MANAGER').requiredRole).toBe('OWNER');
+  });
+
+  it('autorizador mínimo: até 5% ninguém; até 20% gerente; acima, proprietário', () => {
+    expect(minimumRoleFor(1000n, 20000n)).toBe('SELLER');
+    expect(minimumRoleFor(1001n, 20000n)).toBe('MANAGER');
+    expect(minimumRoleFor(4000n, 20000n)).toBe('MANAGER');
+    expect(minimumRoleFor(4001n, 20000n)).toBe('OWNER');
+    expect(evaluateDiscount(c('200.00'), { type: 'PERCENT', value: '10' }, 'SELLER').requiredRole).toBe('MANAGER');
+    expect(evaluateDiscount(c('200.00'), { type: 'PERCENT', value: '10' }, 'MANAGER').error).toBeNull();
   });
 
   it('rejeita zero, negativo, formato inválido e carrinho vazio', () => {
@@ -104,5 +126,27 @@ describe('PDV — telefone', () => {
     expect(maskPhone('7533334321')).toBe('(75) ****-4321');
     expect(maskPhone('5575999994321')).toBe('(75) *****-4321');
     expect(maskPhone(null)).toBeNull();
+  });
+});
+
+describe('PDV — limites monetários (Numeric(12, 2): até R$ 9.999.999.999,99)', () => {
+  const MAX = 999_999_999_999n;
+  it('maior valor válido passa; um centavo acima é recusado com erro de negócio', () => {
+    expect(moneyLimitIssues([MAX])).toEqual([null]);
+    expect(moneyLimitIssues([MAX + 1n])[0]).toMatch(/ultrapassa o limite de R\$ 9\.999\.999\.999,99/);
+  });
+  it('soma de linhas individualmente válidas que ultrapassa o limite: recusada a partir da linha que estoura', () => {
+    expect(moneyLimitIssues([MAX - 100n, 100n])).toEqual([null, null]);
+    const r = moneyLimitIssues([MAX - 100n, 101n, 1n]);
+    expect(r[0]).toBeNull();
+    expect(r[1]).toMatch(/total da venda ultrapassa/);
+    expect(r[2]).toMatch(/total da venda ultrapassa/);
+  });
+  it('multiplicação quantidade × preço fora do intervalo (preço máximo × 2)', () => {
+    const unit = effectiveUnitCents('9999999999.99', null);
+    expect(moneyLimitIssues([unit * 1n])).toEqual([null]);
+    expect(moneyLimitIssues([unit * 2n])[0]).toMatch(/valor deste item/);
+    // 1.000 peças de R$ 10.000.000,00 (10^12 centavos): um centavo acima do limite.
+    expect(moneyLimitIssues([effectiveUnitCents('10000000.00', null) * 1000n])[0]).toMatch(/valor deste item/);
   });
 });

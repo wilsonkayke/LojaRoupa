@@ -1,13 +1,38 @@
 "use client";
 
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
-import { BadgePercent, CreditCard, PauseCircle, ListRestart, Minus, Plus, ScanBarcode, Search, ShoppingCart, Trash2, UserRound, X } from "lucide-react";
+import Link from "next/link";
+import { BadgePercent, CheckCircle2, CreditCard, PauseCircle, ListRestart, Minus, Plus, ScanBarcode, Search, ShieldCheck, ShoppingCart, Trash2, UserRound, X } from "lucide-react";
 import { useAuth } from "../AuthProvider";
 import { catalogApi, type Category } from "../../../lib/catalog";
 import { ApiError } from "../../../lib/api";
 import { errorMessage } from "../../../lib/errors";
 import { formatBRL } from "../../../lib/money";
-import { posApi, type CartQuote, type PosProduct, type PosProductPage, type QuoteLine, type ResumeResult, type Seller } from "../../../lib/pos";
+import {
+  posApi,
+  type AuthorizationGrant,
+  type AuthorizationRef,
+  type AuthorizationView,
+  type CartQuote,
+  type FinalizeResult,
+  type PosProduct,
+  type PosProductPage,
+  type QuoteLine,
+  type ResumeResult,
+  type Seller,
+} from "../../../lib/pos";
+import { secondsLeft } from "../../../lib/pos-payments";
+import {
+  attemptStorageKey,
+  closeGate,
+  type CloseGate,
+  otherOperatorsWithAttempts,
+  parseStoredAttempt,
+  notFoundMessage,
+  storedAttemptFor,
+  type AttemptLookup,
+  type StoredAttempt,
+} from "../../../lib/pos-sale-attempt";
 import { newOperationKey } from "../../../lib/stock-math";
 import {
   addLine,
@@ -30,6 +55,8 @@ import { Button } from "../ui/Button";
 import { ConfirmDialog, Dialog } from "../ui/Dialog";
 import { Badge, EmptyState } from "../ui/Misc";
 import { Alert, Spinner } from "../ui/States";
+import { AuthorizationDialog } from "./AuthorizationDialog";
+import { CheckoutDialog, type SaleAttempt } from "./CheckoutDialog";
 import { DiscountDialog } from "./DiscountDialog";
 import { CashIndicator } from "../cash/CashIndicator";
 import { useCurrentCash } from "../cash/useCurrentCash";
@@ -40,7 +67,10 @@ import { ProductPicker } from "./ProductPicker";
  * What survives a page refresh in this tab (sessionStorage, never
  * localStorage), and only for the operator who wrote it:
  *  - pdv:cart     — cart composition (product/variant ids, quantities, discount, seller id);
- *  - pdv:recovery — a held-sale recovery in progress (sale id + idempotency key).
+ *  - pdv:recovery — a held-sale recovery in progress (sale id + idempotency key);
+ *  - pdv:sale-attempt:<operator> — a finalization sent but not yet confirmed
+ *    (key, cash session, total, electronic methods marked as received; see
+ *    lib/pos-sale-attempt.ts). Written BEFORE the request leaves.
  * No customer name or phone is ever stored: after a refresh they come back
  * from the server through the (idempotent) recovery, or must be re-entered.
  */
@@ -91,6 +121,38 @@ function writePending(p: PendingRecovery | null) {
   else window.sessionStorage.removeItem(RECOVERY_KEY);
 }
 
+/** This operator's unconfirmed finalization (malformed or foreign records are dropped, never trusted). */
+function readAttempt(userId: number | undefined): StoredAttempt | null {
+  if (typeof window === "undefined" || userId === undefined) return null;
+  const k = attemptStorageKey(userId);
+  const raw = window.sessionStorage.getItem(k);
+  const a = parseStoredAttempt(raw, userId);
+  if (raw && !a) window.sessionStorage.removeItem(k);
+  return a;
+}
+
+function writeAttempt(userId: number, a: StoredAttempt | null) {
+  if (a) window.sessionStorage.setItem(attemptStorageKey(userId), JSON.stringify(a));
+  else window.sessionStorage.removeItem(attemptStorageKey(userId));
+}
+
+function storageKeys(): string[] {
+  const out: string[] = [];
+  for (let i = 0; i < window.sessionStorage.length; i++) {
+    const k = window.sessionStorage.key(i);
+    if (k) out.push(k);
+  }
+  return out;
+}
+
+/** Answers of GET /pos/sale-attempts/:key while a stored attempt is being verified. */
+type PendingCheck =
+  | { phase: "checking" }
+  /** `gate`: for NOT_FOUND, whether the pending state may be closed yet (see closeGate). */
+  | { phase: "answer"; lookup: Exclude<AttemptLookup, { status: "COMPLETED" }>; gate?: CloseGate }
+  | { phase: "error"; message: string; forbidden: boolean }
+  | null;
+
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const transient = (e: unknown) => e instanceof ApiError && isTransient(e.kind);
 const codeOf = (e: unknown) => (e instanceof ApiError ? e.code : undefined);
@@ -108,7 +170,7 @@ async function withRetry<T>(fn: () => Promise<T>, attempts = 3): Promise<T> {
 }
 
 const PAGE_SIZE = 24;
-type DialogName = "discount" | "held" | "clear" | "finalize" | null;
+type DialogName = "discount" | "held" | "clear" | "finalize" | "authorize" | "sold" | "pending" | null;
 type Notice = { tone: "error" | "warning" | "info"; text: string } | null;
 
 function Kbd({ children }: { children: React.ReactNode }) {
@@ -249,10 +311,11 @@ function CartLine({
 }
 
 /**
- * PDV — first step: product search (name, SKU, barcode, category), server
- * priced cart, seller, optional customer, one discount, held sales.
- * The cart never touches stock; finalization (payments, cash register,
- * receipt) comes in the next sprint.
+ * PDV: product search (name, SKU, barcode, category), server priced cart,
+ * seller, optional customer, one discount (with in-PDV manager authorization
+ * above the operator's limit), held sales and sale finalization (payments,
+ * direct stock exit and drawer cash, all in one server transaction).
+ * The cart is cleared only after the server confirmed the sale.
  */
 export function PosPage() {
   const { state } = useAuth();
@@ -326,10 +389,33 @@ export function PosPage() {
   const [customerOpen, setCustomerOpen] = useState(false);
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
-  const [notice, setNotice] = useState<Notice>(null);
-  const [dialog, setDialog] = useState<DialogName>(null);
+  /** This operator's finalization left unconfirmed by a refresh (read once, at mount). */
+  const [bootAttempt] = useState(() => readAttempt(user?.id));
+  const [notice, setNotice] = useState<Notice>(() =>
+    !bootAttempt && user && typeof window !== "undefined" && otherOperatorsWithAttempts(storageKeys(), user.id).length
+      ? {
+          tone: "warning",
+          text: "Há uma finalização de outro operador sem confirmação neste navegador. Somente quem a enviou pode conferi-la (ao entrar novamente); confira antes de cobrar de novo o mesmo cliente.",
+        }
+      : null,
+  );
+  const [dialog, setDialog] = useState<DialogName>(bootAttempt ? "pending" : null);
   const [pickerId, setPickerId] = useState<number | null>(null);
   const [holding, setHolding] = useState(false);
+  /** Manager authorization of the current discount: memory only, single use, 2 minutes. */
+  const [authorization, setAuthorization] = useState<{ ref: AuthorizationRef; view: AuthorizationView } | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+  /** Finalization attempt whose answer is pending/unknown: its key is reused until a definitive answer. */
+  const [attempt, setAttempt] = useState<SaleAttempt | null>(null);
+  const [sold, setSold] = useState<FinalizeResult | null>(null);
+  /** The sold dialog shows a sale recovered after a refresh (it had been recorded before). */
+  const [soldRecovered, setSoldRecovered] = useState(false);
+  /** Finalization sent before a refresh whose result is not confirmed yet (sessionStorage): blocks a new checkout. */
+  const [pendingSale, setPendingSale] = useState<StoredAttempt | null>(bootAttempt);
+  const [pendingCheck, setPendingCheck] = useState<PendingCheck>(bootAttempt ? { phase: "checking" } : null);
+  const [pendingAck, setPendingAck] = useState(false);
+  /** Times (ms) of the NOT_FOUND answers for the current pending attempt. */
+  const pendingMisses = useRef<number[]>([]);
   const seq = useRef(0);
 
   /**
@@ -351,6 +437,7 @@ export function PosPage() {
       const d = next.length ? nextDiscount : null;
       setItems(next);
       setDiscount(d);
+      setAuthorization(null);
       if (!next.length) {
         setQuote(null);
         setQuoting(false);
@@ -520,6 +607,7 @@ export function PosPage() {
       setRecovery(null);
       void withRetry(() => posApi.releaseHeld(r.heldSaleId)).catch(() => undefined);
     }
+    setAttempt(null);
     void requote([], null);
     setCustomerName("");
     setCustomerPhone("");
@@ -591,6 +679,8 @@ export function PosPage() {
         items,
         discount,
         sellerId,
+        // Consumed by the hold: the recovery will require a new authorization.
+        authorization: authorization?.ref ?? null,
         ...(customerName.trim() ? { customerName: customerName.trim() } : {}),
         ...(phoneDigits ? { customerPhone: phoneDigits } : {}),
         // Unconfirmed recovery: closed by the server in the same transaction (no duplicate).
@@ -633,11 +723,17 @@ export function PosPage() {
     writePending(loaded);
     setRecovery(loaded);
     ++seq.current;
+    setAuthorization(null);
     setItems(r.items);
     setDiscount(r.discount);
     setQuote(r.quote);
     setQuoting(false);
     setSellerId(r.seller?.id ?? null);
+    // A held discount above this operator's limit comes back pending a NEW authorization.
+    if (r.pendingDiscount) {
+      const p = r.pendingDiscount;
+      void requote(r.items, { type: p.type, value: p.value, ...(p.reason ? { reason: p.reason } : {}) });
+    }
     // Full customer data lives only in memory (it came from the authorized recovery).
     setCustomerName(r.customerName ?? "");
     setCustomerPhone(r.customerPhone ? formatPhone(r.customerPhone) : "");
@@ -724,15 +820,194 @@ export function PosPage() {
     if (!items.length) return "Adicione itens antes de aplicar desconto.";
     try {
       const q = await posApi.quote(items, d);
-      if (q.discount?.error) return q.discount.error.message;
+      const needsAuthorization = q.discount?.error?.code === "DISCOUNT_REQUIRES_AUTHORIZATION";
+      if (q.discount?.error && !needsAuthorization) return q.discount.error.message;
       ++seq.current;
+      setAuthorization(null);
       setDiscount(d);
       setQuote(q);
       setItems(q.lines.map((l) => l.input));
+      if (needsAuthorization) {
+        if (!sellerId) setNotice({ tone: "warning", text: "Selecione o vendedor e depois solicite a autorização do desconto." });
+        // Opened after the discount dialog closes.
+        else setTimeout(() => setDialog("authorize"), 0);
+      }
       return null;
     } catch (err) {
       return errorMessage(err);
     }
+  }
+
+  function onAuthorized(g: AuthorizationGrant) {
+    ++seq.current;
+    setAuthorization({ ref: { id: g.authorization.id, token: g.token }, view: g.authorization });
+    setQuote(g.quote);
+    setNow(Date.now());
+    setDialog(null);
+    setNotice({ tone: "info", text: `Desconto autorizado por ${g.authorization.authorizer.name}. Finalize em até 2 minutos.` });
+  }
+
+  // Authorization countdown; expired → dropped (the discount returns to "pending authorization").
+  const authExpires = authorization?.view.expiresAt;
+  const onAuthExpired = useEffectEvent(() => {
+    if (attempt) return; // an attempt in flight keeps its own copy (the server decides)
+    void requote(items, discount);
+    setNotice({ tone: "warning", text: "A autorização do desconto expirou. Solicite uma nova autorização para manter o desconto." });
+  });
+  useEffect(() => {
+    if (!authExpires) return;
+    const t = setInterval(() => {
+      const at = Date.now();
+      setNow(at);
+      if (secondsLeft(authExpires, at) === 0) {
+        clearInterval(t);
+        onAuthExpired();
+      }
+    }, 1000);
+    return () => clearInterval(t);
+  }, [authExpires]);
+  const authSeconds = authExpires ? secondsLeft(authExpires, now) : 0;
+
+  // ----------------------------------------------------------- finalize
+  const cashSessionId = cash.data?.open ? cash.data.session.id : null;
+  const pendingAuthorization = !!quote?.discount?.error && quote.discount.error.code === "DISCOUNT_REQUIRES_AUTHORIZATION";
+
+  function openCheckout() {
+    if (!items.length && !pendingSale) return;
+    setNotice(null);
+    if (attempt) {
+      // Unknown result: only the SAME sale can be resent — while its cash session is still the open one.
+      if (quote && sellerId && cashSessionId === attempt.body.cashSessionId) return setDialog("finalize");
+      // Cash closed (or changed) since: never a resend; ask the server what happened, read only.
+      if (user) {
+        const kept = readAttempt(user.id);
+        const stored = kept?.key === attempt.body.idempotencyKey ? kept : storedAttemptFor(attempt.body, user.id);
+        writeAttempt(user.id, stored);
+        setAttempt(null);
+        pendingMisses.current = [];
+        setPendingSale(stored);
+        setDialog("pending");
+        recheckPending(stored);
+      }
+      return;
+    }
+    if (pendingSale) {
+      // A finalization sent before the refresh is still unconfirmed: never a second charge before checking it.
+      setDialog("pending");
+      if (pendingCheck?.phase !== "checking") recheckPending(pendingSale);
+      return;
+    }
+    if (recovery) return setNotice({ tone: "warning", text: `Aguarde a confirmação da recuperação da venda #${recovery.heldSaleId} (use "Tentar novamente") antes de finalizar.` });
+    if (quoting || !quote) return setNotice({ tone: "info", text: "Aguarde o cálculo do carrinho." });
+    if (!cash.data) return setNotice({ tone: "warning", text: "Verificando o caixa… tente novamente em instantes." });
+    if (!cashSessionId) {
+      cash.reload();
+      return setNotice({ tone: "warning", text: "O caixa está fechado. Abra o caixa (indicador no topo do PDV) para finalizar: o carrinho é mantido." });
+    }
+    if (!sellerId) return setNotice({ tone: "warning", text: "Selecione o vendedor responsável pela venda." });
+    if (phoneDigits === null) {
+      setCustomerOpen(true);
+      return setNotice({ tone: "warning", text: "Telefone do cliente inválido: informe DDD e número, ou remova a identificação." });
+    }
+    if (pendingAuthorization) return setDialog("authorize");
+    if (quote.discount?.error) return setNotice({ tone: "warning", text: `Desconto não aplicado: ${quote.discount.error.message} Ajuste ou remova o desconto.` });
+    if (!quote.valid) return setNotice({ tone: "warning", text: "Resolva as pendências destacadas no carrinho antes de finalizar." });
+    setDialog("finalize");
+  }
+
+  /**
+   * Every change of the in-flight attempt goes through here, synchronously:
+   * the record is written to sessionStorage BEFORE the request leaves and
+   * removed only on a definitive answer (sale confirmed, or refused with
+   * nothing recorded). "unknown" keeps it, for the recovery after a refresh
+   * or a new sign-in (expired session).
+   */
+  function trackAttempt(a: SaleAttempt | null) {
+    if (user) writeAttempt(user.id, a ? storedAttemptFor(a.body, user.id) : null);
+    setAttempt(a);
+  }
+
+  /**
+   * Asks the server what happened to the stored attempt (read only; never
+   * resends or charges). State changes only after the answer arrives.
+   */
+  function verifyPending(p: StoredAttempt, alive: () => boolean = () => true, tries = 0) {
+    posApi.saleAttempt(p.key).then(
+      (lookup) => {
+        if (!alive()) return;
+        if (lookup.status === "IN_PROGRESS" && tries < 4) {
+          // Still running on the server: never read as "not recorded"; ask again shortly.
+          setTimeout(() => alive() && verifyPending(p, alive, tries + 1), 2000);
+          return;
+        }
+        if (lookup.status === "COMPLETED") {
+          if (user) writeAttempt(user.id, null);
+          pendingMisses.current = [];
+          setPendingSale(null);
+          setPendingCheck(null);
+          setPendingAck(false);
+          onSold({ sale: lookup.sale, change: lookup.change, replayed: true }, true);
+          return;
+        }
+        if (lookup.status === "NOT_FOUND") {
+          // Not an absolute guarantee (a request may still be in transit): confirm again later before allowing to close.
+          const t = Date.now();
+          pendingMisses.current = [...pendingMisses.current, t];
+          const gate = closeGate(p, pendingMisses.current, t);
+          setPendingCheck({ phase: "answer", lookup, gate });
+          if (!gate.allowed) setTimeout(() => alive() && verifyPending(p, alive), gate.waitMs);
+          return;
+        }
+        setPendingCheck({ phase: "answer", lookup });
+      },
+      (err: unknown) => {
+        // No definitive answer: the record and the block stay.
+        if (alive()) setPendingCheck({ phase: "error", message: errorMessage(err), forbidden: codeOf(err) === "SALE_ATTEMPT_FORBIDDEN" });
+      },
+    );
+  }
+  function recheckPending(p: StoredAttempt) {
+    setPendingCheck({ phase: "checking" });
+    verifyPending(p);
+  }
+
+  /** NOT_FOUND acknowledged by the operator (external receipts checked): the pending state ends; the cart stays. */
+  function closePending() {
+    if (pendingCheck?.phase === "answer" && pendingCheck.gate && !pendingCheck.gate.allowed) return;
+    if (user) writeAttempt(user.id, null);
+    pendingMisses.current = [];
+    setPendingSale(null);
+    setPendingCheck(null);
+    setPendingAck(false);
+    setDialog(null);
+    setNotice({ tone: "info", text: "Pendência encerrada. O carrinho foi mantido: revise os itens e os pagamentos antes de finalizar novamente." });
+  }
+
+  // After a refresh: this operator's unconfirmed finalization is verified first
+  // (dialog already open, see `bootAttempt`); other operators' are only reported.
+  const onAttemptBoot = useEffectEvent((alive: () => boolean) => {
+    if (bootAttempt) verifyPending(bootAttempt, alive);
+  });
+  useEffect(() => {
+    let alive = true;
+    onAttemptBoot(() => alive);
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  function onSold(r: FinalizeResult, recovered = false) {
+    if (recovery) {
+      writePending(null);
+      setRecovery(null);
+    }
+    setSoldRecovered(recovered);
+    setSold(r);
+    setDialog("sold");
+    resetSale({ releaseRecovery: false });
+    setNotice(null);
+    cash.reload();
+    setQuery((q) => ({ ...q })); // refresh availability
   }
 
   // ------------------------------------------------------------ shortcuts
@@ -752,6 +1027,7 @@ export function PosPage() {
     } else if (s === "hold") void hold();
     else if (s === "held") setDialog("held");
     else openDiscount();
+    // (F2/F4/F6/F8 unchanged; finalization stays on its button, with an explicit confirmation.)
   });
 
   useEffect(() => {
@@ -890,7 +1166,11 @@ export function PosPage() {
             <select
               id="pos-seller"
               value={sellerId ?? ""}
-              onChange={(e) => setSellerId(e.target.value ? Number(e.target.value) : null)}
+              onChange={(e) => {
+                setSellerId(e.target.value ? Number(e.target.value) : null);
+                // The authorization is bound to the seller: a new one is needed.
+                if (authorization) void requote(items, discount);
+              }}
               className="h-8 min-w-0 flex-1 rounded-md border border-slate-300 bg-white px-2 text-sm focus:border-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-600/20"
             >
               <option value="">Selecione…</option>
@@ -995,7 +1275,22 @@ export function PosPage() {
                 <dd className="tabular-nums">− {formatBRL(quote.discount.amount)}</dd>
               </div>
             )}
-            {quote?.discount?.error && <p className="text-xs text-red-700">Desconto não aplicado: {quote.discount.error.message}</p>}
+            {authorization && authSeconds > 0 && (
+              <p className="flex items-center gap-1 text-xs text-emerald-800">
+                <ShieldCheck className="size-3.5" aria-hidden /> Autorizado por {authorization.view.authorizer.name} · expira em {Math.floor(authSeconds / 60)}:
+                {String(authSeconds % 60).padStart(2, "0")}
+              </p>
+            )}
+            {pendingAuthorization ? (
+              <p className="flex items-center justify-between gap-2 text-xs text-amber-800">
+                <span>Desconto de {formatBRL(quote!.discount!.requestedAmount)} aguardando autorização.</span>
+                <button type="button" className="shrink-0 font-semibold underline" onClick={() => (sellerId ? setDialog("authorize") : setNotice({ tone: "warning", text: "Selecione o vendedor antes." }))}>
+                  Autorizar
+                </button>
+              </p>
+            ) : (
+              quote?.discount?.error && <p className="text-xs text-red-700">Desconto não aplicado: {quote.discount.error.message}</p>
+            )}
             <div className="flex items-baseline justify-between pt-0.5">
               <dt className="text-sm font-semibold text-slate-900">Total</dt>
               <dd className="text-2xl font-bold tabular-nums text-slate-900">{formatBRL(quote?.total ?? "0.00")}</dd>
@@ -1021,11 +1316,11 @@ export function PosPage() {
             </Button>
           </div>
           <div className="mt-1.5 flex gap-1.5">
-            <Button variant="ghost" className="h-11 px-3 text-red-700" onClick={() => setDialog("clear")} disabled={!hasItems} aria-label="Limpar carrinho">
+            <Button variant="ghost" className="h-11 px-3 text-red-700" onClick={() => setDialog("clear")} disabled={!hasItems || !!attempt} aria-label="Limpar carrinho" title={attempt ? "Há uma venda com resultado pendente: verifique-a antes" : undefined}>
               <Trash2 className="size-4" aria-hidden />
             </Button>
-            <Button className="h-11 flex-1 text-base" onClick={() => setDialog("finalize")} disabled={!hasItems}>
-              <CreditCard className="size-5" aria-hidden /> Finalizar venda
+            <Button className="h-11 flex-1 text-base" onClick={openCheckout} disabled={(!hasItems && !pendingSale) || holding}>
+              <CreditCard className="size-5" aria-hidden /> {attempt || pendingSale ? "Venda pendente: verificar" : "Finalizar venda"}
             </Button>
           </div>
         </div>
@@ -1064,30 +1359,165 @@ export function PosPage() {
         }}
         onClose={() => setDialog(null)}
       />
+      {dialog === "authorize" && quote?.discount && discount && (
+        <AuthorizationDialog
+          open
+          items={items}
+          discount={discount}
+          sellerId={sellerId}
+          requestedAmount={quote.discount.requestedAmount}
+          requiredRole={quote.discount.requiredRole}
+          onClose={() => setDialog(null)}
+          onGranted={onAuthorized}
+        />
+      )}
+      {dialog === "finalize" && quote && cashSessionId && sellerId && (
+        <CheckoutDialog
+          key={quote.fingerprint}
+          open
+          quote={quote}
+          items={items}
+          discount={discount}
+          authorization={authorization?.ref ?? null}
+          sellerId={sellerId}
+          sellerName={sellerName ?? ""}
+          operatorName={user.name}
+          customerName={customerOpen && customerName.trim() ? customerName.trim() : undefined}
+          customerPhone={customerOpen && phoneDigits ? phoneDigits : undefined}
+          cashSessionId={attempt?.body.cashSessionId ?? cashSessionId}
+          attempt={attempt}
+          onAttempt={trackAttempt}
+          onClose={() => setDialog(null)}
+          onSuccess={onSold}
+          onCashChanged={cash.reload}
+          onReview={(q, message, rec) => {
+            setDialog(null);
+            if (q) {
+              ++seq.current;
+              setAuthorization(null);
+              setQuote(q);
+              setItems(q.lines.map((l) => l.input));
+            } else void requote(items, discount);
+            setNotice({
+              tone: rec ? "error" : "warning",
+              text: `${message}${rec ? ` ${rec.message}` : ""} Revise o carrinho antes de finalizar novamente.`,
+            });
+          }}
+        />
+      )}
       <Dialog
-        open={dialog === "finalize"}
+        open={dialog === "pending" && !!pendingSale}
         onClose={() => setDialog(null)}
         size="sm"
-        title="Finalização na próxima etapa"
+        title="Venda pendente de confirmação"
         footer={
-          <Button onClick={() => setDialog(null)} autoFocus>
-            Entendi
-          </Button>
+          <>
+            <Button variant="secondary" onClick={() => setDialog(null)}>
+              Fechar
+            </Button>
+            {pendingSale && pendingCheck?.phase !== "checking" && !(pendingCheck?.phase === "answer" && pendingCheck.lookup.status === "NOT_FOUND") && !(pendingCheck?.phase === "error" && pendingCheck.forbidden) && (
+              <Button onClick={() => recheckPending(pendingSale)}>Consultar novamente</Button>
+            )}
+            {pendingSale && ((pendingCheck?.phase === "answer" && pendingCheck.lookup.status === "NOT_FOUND") || (pendingCheck?.phase === "error" && pendingCheck.forbidden)) && (
+              <Button
+                onClick={closePending}
+                disabled={(pendingSale.electronic.length > 0 && !pendingAck) || (pendingCheck.phase === "answer" && !!pendingCheck.gate && !pendingCheck.gate.allowed)}
+              >
+                Encerrar pendência
+              </Button>
+            )}
+          </>
         }
       >
-        <div className="space-y-2 text-sm text-slate-700">
-          <p>
-            A finalização da venda depende da próxima etapa do PDV: pagamentos (dinheiro, Pix, crédito e débito, mistos e parcelados), troco
-            e comprovante.
-          </p>
-          <p>
-            Nesta versão o carrinho não baixa nem reserva estoque. Para pausar o atendimento, use <strong>Espera (F4)</strong>.
-          </p>
-          {quote && !quote.valid && <Alert tone="warning">O carrinho possui pendências destacadas que precisam ser resolvidas antes da finalização.</Alert>}
-          {cash.data && !cash.data.open && (
-            <Alert tone="warning">O caixa está fechado. Abra o caixa (indicador no topo do PDV) antes da futura finalização das vendas.</Alert>
-          )}
-        </div>
+        {pendingSale && (
+          <div className="space-y-3 text-sm text-slate-700">
+            <p>
+              Uma finalização de {formatBRL(pendingSale.total)} foi enviada e o resultado não foi confirmado. <strong>Não cobre novamente</strong>{" "}
+              antes desta conferência.
+            </p>
+            {(!pendingCheck || pendingCheck.phase === "checking") && (
+              <p className="flex items-center gap-2 text-slate-600">
+                <Spinner /> Consultando o servidor…
+              </p>
+            )}
+            {pendingCheck?.phase === "answer" && pendingCheck.lookup.status === "IN_PROGRESS" && <Alert tone="warning">{pendingCheck.lookup.message} Não cobre novamente enquanto isso.</Alert>}
+            {pendingCheck?.phase === "answer" && pendingCheck.lookup.status === "NOT_FOUND" && (
+              <Alert tone={pendingSale.electronic.length ? "error" : "warning"}>{notFoundMessage(pendingSale, cashSessionId)}</Alert>
+            )}
+            {pendingCheck?.phase === "answer" && pendingCheck.gate && !pendingCheck.gate.allowed && (
+              <p className="flex items-center gap-2 text-slate-600">
+                <Spinner /> {pendingCheck.gate.message}
+              </p>
+            )}
+            <p className="text-xs text-slate-500">
+              Este registro fica apenas nesta aba: fechar a aba ou o navegador o apaga. Se isso acontecer, confira a venda em Vendas antes de cobrar novamente.
+            </p>
+            {pendingCheck?.phase === "error" && (
+              <Alert tone="error">
+                {pendingCheck.forbidden ? pendingCheck.message : `Não foi possível confirmar o resultado: ${pendingCheck.message} A venda pode ter sido registrada — confira de novo antes de cobrar.`}
+              </Alert>
+            )}
+            {pendingSale.electronic.length > 0 && ((pendingCheck?.phase === "answer" && pendingCheck.lookup.status === "NOT_FOUND") || (pendingCheck?.phase === "error" && pendingCheck.forbidden)) && (
+              <label className="flex items-start gap-2">
+                <input type="checkbox" className="mt-0.5 size-4" checked={pendingAck} onChange={(e) => setPendingAck(e.target.checked)} />
+                <span>Conferi no aplicativo do banco ou na maquininha os recebimentos eletrônicos desta tentativa.</span>
+              </label>
+            )}
+          </div>
+        )}
+      </Dialog>
+      <Dialog
+        open={dialog === "sold" && !!sold}
+        onClose={() => {
+          setDialog(null);
+          setSold(null);
+          searchRef.current?.focus();
+        }}
+        size="sm"
+        title={sold ? `Venda #${sold.sale.number} concluída` : "Venda concluída"}
+        footer={
+          <>
+            {sold && (
+              <Link href={`/admin/vendas?venda=${sold.sale.id}`} className="mr-auto text-sm font-medium text-indigo-700 hover:underline">
+                Ver detalhes
+              </Link>
+            )}
+            <Button
+              autoFocus
+              onClick={() => {
+                setDialog(null);
+                setSold(null);
+                searchRef.current?.focus();
+              }}
+            >
+              Nova venda
+            </Button>
+          </>
+        }
+      >
+        {sold && (
+          <div className="space-y-3 text-sm text-slate-700">
+            <p className="flex items-center gap-2 text-emerald-800">
+              <CheckCircle2 className="size-5" aria-hidden />{" "}
+              {soldRecovered
+                ? "Venda recuperada: ela já estava registrada. Não cobre novamente."
+                : sold.replayed
+                  ? "Esta venda já estava registrada (reenvio seguro)."
+                  : "Pagamento, estoque e caixa registrados."}
+            </p>
+            {soldRecovered && sold.sale.cashSessionId !== cashSessionId && <p className="text-xs text-slate-500">Registrada no caixa #{sold.sale.cashSessionId}.</p>}
+            <dl className="space-y-1">
+              <div className="flex justify-between">
+                <dt>Total</dt>
+                <dd className="font-semibold tabular-nums">{formatBRL(sold.sale.total)}</dd>
+              </div>
+              <div className={`flex items-baseline justify-between rounded-md px-2 py-2 ${sold.change !== "0.00" ? "bg-emerald-100 text-emerald-900" : "bg-slate-50"}`}>
+                <dt className="font-semibold">Troco</dt>
+                <dd className="text-2xl font-bold tabular-nums">{formatBRL(sold.change)}</dd>
+              </div>
+            </dl>
+          </div>
+        )}
       </Dialog>
     </div>
   );

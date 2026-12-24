@@ -13,6 +13,8 @@ export interface SessionLock {
 export interface CashTotals {
   supplies: string;
   withdrawals: string;
+  /** Net cash of PDV sales (SALE movements). */
+  sales: string;
 }
 
 export interface MovementView {
@@ -41,6 +43,15 @@ export interface SessionView {
   closedAt: string | null;
   suppliesTotal: string;
   withdrawalsTotal: string;
+  /** Net cash received in PDV sales (enters the drawer). */
+  cashSalesTotal: string;
+  /** Electronic receipts: shown apart, never part of the drawer cash. */
+  pixTotal: string;
+  debitTotal: string;
+  creditTotal: string;
+  /** Total sold (sales totals) and number of sales of the session. */
+  salesTotal: string;
+  salesCount: number;
   expectedAmount: string;
   countedAmount: string | null;
   difference: string | null;
@@ -84,9 +95,10 @@ export class CashRepository {
   async totals(tx: Tx, sessionId: number): Promise<CashTotals> {
     const rows = await tx.query(
       tx.raw.sql`SELECT coalesce(sum(amount) FILTER (WHERE type = 'SUPPLY'), 0::numeric(12, 2))::text AS supplies,
-          coalesce(sum(amount) FILTER (WHERE type = 'WITHDRAWAL'), 0::numeric(12, 2))::text AS withdrawals
+          coalesce(sum(amount) FILTER (WHERE type = 'WITHDRAWAL'), 0::numeric(12, 2))::text AS withdrawals,
+          coalesce(sum(amount) FILTER (WHERE type = 'SALE'), 0::numeric(12, 2))::text AS sales
         FROM "CashMovement" WHERE "sessionId" = ${sessionId}`
-        .returnsRow({ supplies: 'pg/text@1', withdrawals: 'pg/text@1' })
+        .returnsRow({ supplies: 'pg/text@1', withdrawals: 'pg/text@1', sales: 'pg/text@1' })
         .build(),
     );
     return rows[0]!;
@@ -141,13 +153,14 @@ export class CashRepository {
     return rows[0]!.id;
   }
 
+  /** Supplies and withdrawals (sale receipts are shown as totals, not listed here). */
   async movements(tx: Tx, sessionId: number, movementId: number | null = null): Promise<MovementView[]> {
     const rows = await tx.query(
       tx.raw.sql`SELECT coalesce(json_agg(json_build_object('id', m.id, 'sessionId', m."sessionId", 'type', m.type, 'amount', m.amount::text, 'reason', m.reason,
               'user', json_build_object('id', u.id, 'name', u.name), 'createdAt', to_char(m."createdAt" AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'))
             ORDER BY m."createdAt", m.id), '[]')::text AS doc
           FROM "CashMovement" m JOIN "User" u ON u.id = m."userId"
-          WHERE m."sessionId" = ${sessionId} AND (${opt(movementId, 'pg/int4@1')}::int IS NULL OR m.id = ${opt(movementId, 'pg/int4@1')}::int)`
+          WHERE m."sessionId" = ${sessionId} AND m.type <> 'SALE' AND (${opt(movementId, 'pg/int4@1')}::int IS NULL OR m.id = ${opt(movementId, 'pg/int4@1')}::int)`
         .returnsRow({ doc: 'pg/text@1' })
         .build(),
     );
@@ -164,11 +177,24 @@ export class CashRepository {
   async close(
     tx: Tx,
     id: number,
-    v: { userId: number; key: string; hash: string; suppliesTotal: string; withdrawalsTotal: string; expectedAmount: string; countedAmount: string; difference: string; note: string | null; blind: boolean },
+    v: {
+      userId: number;
+      key: string;
+      hash: string;
+      suppliesTotal: string;
+      withdrawalsTotal: string;
+      cashSalesTotal: string;
+      expectedAmount: string;
+      countedAmount: string;
+      difference: string;
+      note: string | null;
+      blind: boolean;
+    },
   ): Promise<boolean> {
     const rows = await tx.query(
       tx.raw.sql`UPDATE "CashSession" SET status = 'CLOSED', "closedById" = ${v.userId}, "closedAt" = now(), "closingKey" = ${v.key}, "closingHash" = ${v.hash},
-            "suppliesTotal" = ${v.suppliesTotal}::numeric, "withdrawalsTotal" = ${v.withdrawalsTotal}::numeric, "expectedAmount" = ${v.expectedAmount}::numeric,
+            "suppliesTotal" = ${v.suppliesTotal}::numeric, "withdrawalsTotal" = ${v.withdrawalsTotal}::numeric, "cashSalesTotal" = ${v.cashSalesTotal}::numeric,
+            "expectedAmount" = ${v.expectedAmount}::numeric,
             "countedAmount" = ${v.countedAmount}::numeric, difference = ${v.difference}::numeric, "closingNote" = ${opt(v.note, 'pg/text@1')}::text,
             "blindClose" = ${v.blind}, "updatedAt" = now()
           WHERE id = ${id} AND status = 'OPEN' RETURNING id`
@@ -199,7 +225,10 @@ export class CashRepository {
             'closedAt', CASE WHEN s."closedAt" IS NULL THEN NULL ELSE to_char(s."closedAt" AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') END,
             'suppliesTotal', coalesce(s."suppliesTotal", t.supplies)::text,
             'withdrawalsTotal', coalesce(s."withdrawalsTotal", t.withdrawals)::text,
-            'expectedAmount', coalesce(s."expectedAmount", s."openingAmount" + t.supplies - t.withdrawals)::text,
+            'cashSalesTotal', coalesce(s."cashSalesTotal", t.sales)::text,
+            'pixTotal', pay.pix::text, 'debitTotal', pay.debit::text, 'creditTotal', pay.credit::text,
+            'salesTotal', pay.sold::text, 'salesCount', pay.n,
+            'expectedAmount', coalesce(s."expectedAmount", s."openingAmount" + t.supplies + t.sales - t.withdrawals)::text,
             'countedAmount', s."countedAmount"::text, 'difference', s.difference::text,
             'closingNote', s."closingNote", 'blindClose', s."blindClose", 'movementCount', t.n
           )::text AS doc, count(*) OVER ()::int AS total
@@ -209,9 +238,19 @@ export class CashRepository {
         CROSS JOIN LATERAL (
           SELECT coalesce(sum(m.amount) FILTER (WHERE m.type = 'SUPPLY'), 0::numeric(12, 2)) AS supplies,
                  coalesce(sum(m.amount) FILTER (WHERE m.type = 'WITHDRAWAL'), 0::numeric(12, 2)) AS withdrawals,
-                 count(m.id)::int AS n
+                 coalesce(sum(m.amount) FILTER (WHERE m.type = 'SALE'), 0::numeric(12, 2)) AS sales,
+                 (count(m.id) FILTER (WHERE m.type <> 'SALE'))::int AS n
           FROM "CashMovement" m WHERE m."sessionId" = s.id
         ) t
+        CROSS JOIN LATERAL (
+          SELECT coalesce(sum(p.amount) FILTER (WHERE p.method = 'PIX'), 0::numeric(12, 2)) AS pix,
+                 coalesce(sum(p.amount) FILTER (WHERE p.method = 'DEBIT'), 0::numeric(12, 2)) AS debit,
+                 coalesce(sum(p.amount) FILTER (WHERE p.method = 'CREDIT'), 0::numeric(12, 2)) AS credit,
+                 coalesce((SELECT sum(o.total) FROM "Order" o WHERE o."cashSessionId" = s.id), 0::numeric(12, 2)) AS sold,
+                 (SELECT count(*) FROM "Order" o WHERE o."cashSessionId" = s.id)::int AS n
+          FROM "Order" o JOIN "Payment" p ON p."orderId" = o.id AND p.status = 'CONFIRMED'
+          WHERE o."cashSessionId" = s.id
+        ) pay
         WHERE (${opt(id, 'pg/int4@1')}::int IS NULL OR s.id = ${opt(id, 'pg/int4@1')}::int)
           AND (${opt(f.status, 'pg/text@1')}::text IS NULL OR s.status = ${opt(f.status, 'pg/text@1')}::text)
           AND (${opt(f.from, 'pg/text@1')}::date IS NULL OR (s."openedAt" AT TIME ZONE 'America/Bahia')::date >= ${opt(f.from, 'pg/text@1')}::date)

@@ -279,8 +279,13 @@ describe('PDV', () => {
       expect((await t.as('SELLER').post('/pos/cart/quote', { items, discount: { type: 'PERCENT', value: '5', extra: '5' } })).status).toBe(400);
       expect((await t.as('SELLER').post('/pos/cart/quote', { items, discounts: [] })).status).toBe(400);
 
-      expect((await quote('MANAGER', { type: 'PERCENT', value: '30' })).body).toMatchObject({ valid: true, discountTotal: '48.00', total: '112.00' });
-      expect((await quote('OWNER', { type: 'AMOUNT', value: '160.00' })).body).toMatchObject({ valid: true, total: '0.00' });
+      // Sprint 08.3.1 (regra aprovada): MANAGER até 20%; acima de 20% só OWNER e com justificativa.
+      expect((await quote('MANAGER', { type: 'PERCENT', value: '20' })).body).toMatchObject({ valid: true, discountTotal: '32.00', total: '128.00', discountLimitPercent: '20.00' });
+      const above = (await quote('MANAGER', { type: 'PERCENT', value: '30', reason: 'Avaria' })).body;
+      expect(above.discount).toMatchObject({ requiredRole: 'OWNER', requestedAmount: '48.00', error: { code: 'DISCOUNT_REQUIRES_AUTHORIZATION' } });
+      expect((await quote('OWNER', { type: 'PERCENT', value: '30' })).body.discount.error.code).toBe('DISCOUNT_REASON_REQUIRED');
+      expect((await quote('OWNER', { type: 'PERCENT', value: '30', reason: 'Avaria' })).body).toMatchObject({ valid: true, discountTotal: '48.00', total: '112.00' });
+      expect((await quote('OWNER', { type: 'AMOUNT', value: '160.00', reason: 'Cortesia' })).body).toMatchObject({ valid: true, total: '0.00' });
       expect((await quote('OWNER', { type: 'AMOUNT', value: '160.01' })).body.discount.error.code).toBe('DISCOUNT_EXCEEDS_SUBTOTAL');
       expect((await quote('OWNER', { type: 'PERCENT', value: '101' })).body.discount.error.code).toBe('DISCOUNT_EXCEEDS_SUBTOTAL');
       expect((await quote('OWNER', { type: 'AMOUNT', value: '-1' })).status).toBe(400);
@@ -414,6 +419,9 @@ describe('PDV', () => {
       const preview = await t.as('SELLER').get(`/pos/held-sales/${held.body.id}`);
       const kinds = preview.body.divergences.map((d: { kind: string }) => d.kind);
       expect(kinds).toEqual(expect.arrayContaining(['PRICE_CHANGED', 'ITEM_UNAVAILABLE', 'DISCOUNT_REMOVED', 'TOTAL_CHANGED']));
+      // Sprint 08.3.1: the held discount comes back pending a NEW manager authorization (never reused).
+      expect(kinds).toContain('DISCOUNT_NEEDS_AUTHORIZATION');
+      expect(preview.body.pendingDiscount).toMatchObject({ requiredRole: 'MANAGER' });
       expect(preview.body.divergences.find((d: { kind: string }) => d.kind === 'PRICE_CHANGED')).toMatchObject({ before: '100.00', after: '120.00' });
       expect(preview.body.quote).toMatchObject({ subtotal: '480.00', total: '480.00', valid: false });
       expect(preview.body.quote.lines[0].maxQuantity).toBe(3);

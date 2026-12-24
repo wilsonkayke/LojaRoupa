@@ -84,12 +84,16 @@ export class OrderDraftService {
     const componentById = new Map(components.map((c) => [c.id, c]));
 
     const variantIds = [...new Set(input.items.flatMap((i) => [...(i.variantId ? [i.variantId] : []), ...(i.components ?? []).map((c) => c.variantId)]))];
+    // FOR KEY SHARE, ascending id, before any line is written: the lines take this same lock (FK) one by one in
+    // the customer's order, which could deadlock with an edit of the product locking the same variants. It also
+    // keeps the SKU copied to the order equal to the variant's until the commit.
     const variants = new Map(
       variantIds.length
         ? (
             await tx.query(
               tx.raw.sql`SELECT v.id, v.sku, v.color, v.size, v."costPrice"::text AS "costPrice", p.name AS "productName"
-                FROM "ProductVariant" v JOIN "Product" p ON p.id = v."productId" WHERE v.id = ANY(string_to_array(${intCsv(variantIds)}, ',')::int[])`
+                FROM "ProductVariant" v JOIN "Product" p ON p.id = v."productId" WHERE v.id = ANY(string_to_array(${intCsv(variantIds)}, ',')::int[])
+                ORDER BY v.id FOR KEY SHARE OF v`
                 .returnsRow({ id: 'pg/int4@1', sku: 'pg/text@1', color: 'pg/text@1', size: 'pg/text@1', costPrice: 'pg/text@1', productName: 'pg/text@1' })
                 .build(),
             ).toArray()

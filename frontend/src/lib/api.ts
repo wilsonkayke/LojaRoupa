@@ -19,6 +19,8 @@ export class ApiError extends Error {
     readonly code?: string,
     /** Human-readable messages sent by the backend (already in Portuguese). */
     readonly messages: string[] = [],
+    /** The parsed error body (untrusted shape), for structured conflicts such as a sale review. */
+    readonly body: Record<string, unknown> | null = null,
   ) {
     super(`API request failed (${kind}, status ${status})`);
     this.name = "ApiError";
@@ -26,13 +28,13 @@ export class ApiError extends Error {
 }
 
 /** Reads { code, message } from an error body without trusting its shape. */
-async function errorDetails(res: Response): Promise<{ code?: string; messages: string[] }> {
+async function errorDetails(res: Response): Promise<{ code?: string; messages: string[]; body: Record<string, unknown> | null }> {
   try {
     const body = (await res.json()) as { code?: unknown; message?: unknown };
     const messages = Array.isArray(body.message) ? body.message.filter((m): m is string => typeof m === "string") : typeof body.message === "string" ? [body.message] : [];
-    return { code: typeof body.code === "string" ? body.code : undefined, messages };
+    return { code: typeof body.code === "string" ? body.code : undefined, messages, body: body && typeof body === "object" ? (body as Record<string, unknown>) : null };
   } catch {
-    return { messages: [] };
+    return { messages: [], body: null };
   }
 }
 
@@ -84,7 +86,7 @@ export async function apiFetch<T>(path: string, { method = "GET", body, handleUn
       window.dispatchEvent(new Event(UNAUTHORIZED_EVENT));
     }
     const details = await errorDetails(res);
-    throw new ApiError(kind, res.status, details.code, details.messages);
+    throw new ApiError(kind, res.status, details.code, details.messages, details.body);
   }
   if (res.status === 204) return undefined as T;
   return (await res.json()) as T;

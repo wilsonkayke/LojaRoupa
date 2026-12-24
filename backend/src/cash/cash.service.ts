@@ -4,7 +4,7 @@ import type { AuthenticatedUser } from '../auth/auth.types.js';
 import { CatalogDb } from '../catalog/shared/catalog-db.js';
 import { normalizeMoney } from '../catalog/shared/money.js';
 import type { Tx } from '../prisma/db-types.js';
-import { canWithdraw, centsToMoney, closingSummary, expectedCents, toCents } from './cash-math.js';
+import { canWithdraw, cashLimitError, centsToMoney, closingSummary, expectedCents, toCents } from './cash-math.js';
 import type { CashMovementDto, CloseCashDto, ListCashSessionsQuery, OpenCashDto } from './cash.dto.js';
 import { canManageCash } from './cash.permissions.js';
 import { CashRepository, type MovementView, type SessionView } from './cash.repository.js';
@@ -102,12 +102,12 @@ export class CashService {
       }
       if (s.status !== 'OPEN') throw this.closed();
       const totals = await this.repo.totals(tx, s.id);
-      const summary = closingSummary(s.openingAmount, totals.supplies, totals.withdrawals, countedAmount);
+      const summary = closingSummary(s.openingAmount, totals.supplies, totals.withdrawals, countedAmount, totals.sales);
       if (manager && summary.result !== 'EXACT' && !note) {
         const kind = summary.result === 'SHORTAGE' ? 'falta' : 'sobra';
         throw bad('CLOSING_NOTE_REQUIRED', `Há ${kind} de R$ ${summary.difference.replace('-', '')} em relação ao saldo esperado. Justifique a divergência para fechar.`);
       }
-      const ok = await this.repo.close(tx, s.id, { userId: user.id, key: dto.idempotencyKey, hash, ...summary, note, blind: !manager });
+      const ok = await this.repo.close(tx, s.id, { userId: user.id, key: dto.idempotencyKey, hash, ...summary, cashSalesTotal: normalizeMoney(totals.sales), note, blind: !manager });
       if (!ok) throw this.closed();
       return this.closedView(tx, s.id, user, false);
     });
@@ -155,13 +155,16 @@ export class CashService {
         return this.movementResult(tx, byKey.id, true);
       }
       if (s.status !== 'OPEN') throw this.closed();
+      const totals = await this.repo.totals(tx, s.id);
+      const sums = { SUPPLY: toCents(totals.supplies), WITHDRAWAL: toCents(totals.withdrawals), SALE: toCents(totals.sales) };
       if (type === 'WITHDRAWAL') {
-        const totals = await this.repo.totals(tx, s.id);
-        const expected = expectedCents(toCents(s.openingAmount), { SUPPLY: toCents(totals.supplies), WITHDRAWAL: toCents(totals.withdrawals) });
+        const expected = expectedCents(toCents(s.openingAmount), sums);
         if (!canWithdraw(expected, toCents(amount))) {
           throw conflict('INSUFFICIENT_CASH', `Sangria acima do saldo esperado em dinheiro (R$ ${centsToMoney(expected)}).`);
         }
       }
+      const limit = cashLimitError(toCents(s.openingAmount), sums, { type, cents: toCents(amount) });
+      if (limit) throw bad('CASH_AMOUNT_OUT_OF_RANGE', limit);
       const id = await this.repo.insertMovement(tx, { sessionId: s.id, type, amount, reason, userId: user.id, key: dto.idempotencyKey, hash });
       return this.movementResult(tx, id, false);
     });
