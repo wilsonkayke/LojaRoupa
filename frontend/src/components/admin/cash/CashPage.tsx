@@ -123,7 +123,7 @@ export function CashPage() {
           <EmptyState
             icon={Landmark}
             title="Caixa fechado"
-            description="O PDV continua disponível para montar carrinhos e vendas em espera. Abra o caixa antes de finalizar vendas (próxima etapa)."
+            description="O PDV continua disponível para montar carrinhos e guardar vendas em espera. Abra o caixa para finalizar uma venda."
             action={
               <Button onClick={() => setDialog("open")}>
                 <Unlock className="size-4" aria-hidden /> Abrir caixa

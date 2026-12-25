@@ -1,4 +1,4 @@
-import { Injectable, InternalServerErrorException } from '@nestjs/common';
+import { BadRequestException, Injectable, InternalServerErrorException } from '@nestjs/common';
 import { pgFailure } from '../catalog/shared/db-errors.js';
 import { intCsv, opt } from '../catalog/shared/catalog-db.js';
 import type { Tx } from '../prisma/db-types.js';
@@ -273,14 +273,23 @@ export class PosSalesRepository {
   }
 
   async insertPayment(tx: Tx, p: SalePaymentInsert): Promise<number> {
-    const rows = await tx.query(
+    const query = tx.query(
       tx.raw.sql`INSERT INTO "Payment"("idempotencyKey", method, status, amount, "receivedAmount", "changeAmount", installments, "externalId", "paidAt", "orderId", "receivedById")
           VALUES (${p.idempotencyKey}, ${p.method}, 'CONFIRMED', ${p.amount}::numeric, ${opt(p.receivedAmount, 'pg/text@1')}::numeric, ${p.changeAmount}::numeric,
             ${p.installments}, ${opt(p.externalId, 'pg/text@1')}::text, now(), ${p.orderId}, ${p.receivedById}) RETURNING id`
         .returnsRow({ id: 'pg/int4@1' })
         .build(),
     );
-    return rows[0]!.id;
+    try {
+      return (await query)[0]!.id;
+    } catch (e) {
+      // The database is stricter than this version (e.g. migration pix_end_to_end_id still pending).
+      // The original error carries the whole row, reference included: it must not reach the log.
+      if (pgFailure(e)?.constraint === 'payment_external_id_valid') {
+        throw new BadRequestException({ code: 'INVALID_REFERENCE', message: 'A referência do pagamento não foi aceita e a venda NÃO foi registrada. Apague a referência e conclua a venda, sem cobrar de novo.' });
+      }
+      throw e;
+    }
   }
 
   /** Net cash of a sale into the drawer (validated again by cash_movement_guard). */

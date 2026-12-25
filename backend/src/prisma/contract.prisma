@@ -634,8 +634,9 @@ model Payment {
   @@check(expression: sql`"changeAmount" >= 0`, name: "payment_change_non_negative")
   @@check(expression: sql`("method" = 'CASH' AND "receivedAmount" IS NOT NULL AND "receivedAmount" >= "amount" AND "changeAmount" = "receivedAmount" - "amount") OR ("method" <> 'CASH' AND "changeAmount" = 0)`, name: "payment_cash_change")
   @@check(expression: sql`"installments" >= 1 AND ("method" = 'CREDIT' OR "installments" = 1)`, name: "payment_installments")
-  // Referência opcional da transação (Pix/maquininha): curta, sem dado sensível de cartão; nunca em dinheiro.
-  @@check(expression: sql`"externalId" IS NULL OR ("method" <> 'CASH' AND btrim("externalId") <> '' AND char_length("externalId") <= 60 AND "externalId" !~ '[0-9]{13,}')`, name: "payment_external_id_valid")
+  // Referência opcional da transação (Pix/maquininha): sem dado sensível de cartão; nunca em dinheiro.
+  // 13+ dígitos seguidos só no EndToEndId completo do Pix (mesma expressão de PIX_END_TO_END_ID em pos-payments.ts).
+  @@check(expression: sql`"externalId" IS NULL OR ("method" <> 'CASH' AND btrim("externalId") <> '' AND char_length("externalId") <= 60 AND ("externalId" !~ '[0-9]{13,}' OR ("method" = 'PIX' AND "externalId" ~ '^E[0-9A-Z]{8}(20[2-9][0-9]((0[13578]|1[02])(0[1-9]|[12][0-9]|3[01])|(0[469]|11)(0[1-9]|[12][0-9]|30)|02(0[1-9]|1[0-9]|2[0-8]))|20(2[048]|[468][048]|[3579][26])0229)([01][0-9]|2[0-3])[0-5][0-9][a-zA-Z0-9]{11}$')))`, name: "payment_external_id_valid")
   @@check(expression: sql`"status" <> 'CONFIRMED' OR "paidAt" IS NOT NULL`, name: "payment_confirmed_paid_at")
 }
 

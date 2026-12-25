@@ -1,0 +1,99 @@
+[
+  {
+    "id": "dropCheckConstraint.Payment.payment_external_id_valid_f04f1317",
+    "label": "Drop check constraint \"payment_external_id_valid_f04f1317\" on \"Payment\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "payment_external_id_valid_f04f1317",
+        "table": "Payment"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"payment_external_id_valid_f04f1317\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "payment_external_id_valid_f04f1317",
+          "public",
+          "\"public\".\"Payment\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "constraint \"payment_external_id_valid_f04f1317\" on \"Payment\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop check constraint \"payment_external_id_valid_f04f1317\"",
+        "sql": "ALTER TABLE \"public\".\"Payment\" DROP CONSTRAINT \"payment_external_id_valid_f04f1317\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"payment_external_id_valid_f04f1317\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "payment_external_id_valid_f04f1317",
+          "public",
+          "\"public\".\"Payment\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"payment_external_id_valid_f04f1317\" on \"Payment\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.Payment.payment_external_id_valid_225e99bd",
+    "label": "Add check constraint \"payment_external_id_valid_225e99bd\" on \"Payment\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "payment_external_id_valid_225e99bd",
+        "table": "Payment"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"payment_external_id_valid_225e99bd\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "payment_external_id_valid_225e99bd",
+          "public",
+          "\"public\".\"Payment\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"payment_external_id_valid_225e99bd\" on \"Payment\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"payment_external_id_valid_225e99bd\"",
+        "sql": "ALTER TABLE \"public\".\"Payment\" ADD CONSTRAINT \"payment_external_id_valid_225e99bd\" CHECK (\"externalId\" IS NULL OR (\"method\" <> 'CASH' AND btrim(\"externalId\") <> '' AND char_length(\"externalId\") <= 60 AND (\"externalId\" !~ '[0-9]{13,}' OR (\"method\" = 'PIX' AND \"externalId\" ~ '^E[0-9A-Z]{8}(20[2-9][0-9]((0[13578]|1[02])(0[1-9]|[12][0-9]|3[01])|(0[469]|11)(0[1-9]|[12][0-9]|30)|02(0[1-9]|1[0-9]|2[0-8]))|20(2[048]|[468][048]|[3579][26])0229)([01][0-9]|2[0-3])[0-5][0-9][a-zA-Z0-9]{11}$'))))"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"payment_external_id_valid_225e99bd\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "payment_external_id_valid_225e99bd",
+          "public",
+          "\"public\".\"Payment\"",
+          "c"
+        ]
+      }
+    ]
+  }
+]

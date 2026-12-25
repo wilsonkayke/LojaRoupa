@@ -14,6 +14,7 @@ import {
   METHOD_LABEL,
   PAYMENT_METHODS,
   REFERENCE_MAX,
+  referenceError,
   newEntry,
   newSaleKey,
   parseMoneyInput,
@@ -108,6 +109,7 @@ export function CheckoutDialog({
     setTexts((t) => ({ ...t, [method]: amount ? amount.replace(".", ",") : "" }));
   }
   function patch(method: PaymentMethod, p: Partial<PaymentEntry>) {
+    setError(null); // the warning referred to the previous values
     setEntries((list) => list.map((e) => (e.method === method ? updateEntry(e, p) : e)));
   }
   function remove(method: PaymentMethod) {
@@ -374,6 +376,8 @@ function PaymentRow({
   const id = `pay-${entry.method}`;
   const electronic = ELECTRONIC.has(entry.method);
   const valid = /^\d+\.\d{2}$/.test(entry.amount);
+  const pix = entry.method === "PIX";
+  const refError = electronic ? referenceError(entry.method, entry.reference) : null;
   return (
     <li className="rounded-md border border-slate-200 bg-white p-2.5">
       <div className="flex items-center gap-2">
@@ -424,20 +428,31 @@ function PaymentRow({
         </div>
       )}
       {electronic && (
-        <div className="mt-2 grid gap-2 pl-6 sm:grid-cols-[1fr_12rem]">
+        <div className={`mt-2 grid gap-2 pl-6 ${pix ? "" : "sm:grid-cols-[1fr_12rem]"}`}>
           <label className="flex items-start gap-2 text-sm text-slate-700">
             <input type="checkbox" className="mt-0.5 size-4" checked={entry.confirmed} onChange={(e) => onPatch({ confirmed: e.target.checked })} />
             <span>
-              Recebimento <strong>confirmado</strong> no {entry.method === "PIX" ? "aplicativo do banco" : "terminal de cartão"}
+              Recebimento <strong>confirmado</strong> no {pix ? "aplicativo do banco" : "terminal de cartão"}
             </span>
           </label>
-          <input
-            value={entry.reference}
-            onChange={(e) => onPatch({ reference: e.target.value.slice(0, REFERENCE_MAX) })}
-            placeholder={entry.method === "PIX" ? "ID/E2E (opcional)" : "NSU/autorização (opcional)"}
-            aria-label={`Referência ${METHOD_LABEL[entry.method]} (opcional, nunca o número do cartão)`}
-            className="h-8 rounded-md border border-slate-300 px-2 text-sm focus:border-indigo-600 focus:outline-none"
-          />
+          <div>
+            <input
+              value={entry.reference}
+              onChange={(e) => onPatch({ reference: e.target.value.slice(0, REFERENCE_MAX) })}
+              placeholder={pix ? "Identificador do Pix (E2E), opcional" : "NSU/autorização (opcional)"}
+              aria-label={pix ? "Identificador do Pix, E2E (opcional)" : `Referência ${METHOD_LABEL[entry.method]} (opcional, nunca o número do cartão)`}
+              aria-invalid={!!refError || undefined}
+              aria-describedby={pix || refError ? `${id}-ref` : undefined}
+              autoComplete="off"
+              spellCheck={false}
+              className={`h-8 w-full rounded-md border px-2 text-sm focus:outline-none ${refError ? "border-red-500" : "border-slate-300 focus:border-indigo-600"}`}
+            />
+            {(pix || refError) && (
+              <p id={`${id}-ref`} className={`mt-1 text-xs ${refError ? "text-red-700" : "text-slate-500"}`}>
+                {refError ?? "Código de 32 caracteres do comprovante, começando com E. Não substitui a confirmação do recebimento."}
+              </p>
+            )}
+          </div>
         </div>
       )}
     </li>

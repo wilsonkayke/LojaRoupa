@@ -10,11 +10,13 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it, type TestContext } from 'vitest';
 import { PasswordService } from '../../src/auth/password.service';
+import { normalizeReference, PAYMENT_METHODS, type PaymentMethod } from '../../src/pos/pos-payments';
 import { buildCatalogApp, count, type CatalogApp } from './catalog-harness';
-import { db, exec, TAG, uid, withRollback, type Tx } from './helpers';
+import { db, exec, pgFailure, TAG, uid, withRollback, type Tx } from './helpers';
 import { migrationState, type MigrationState } from './migration-state';
 
 const PDV_SALES = '20261221T2206_pos_sales_payments';
+const PIX_E2E = '20261224T0517_pix_end_to_end_id';
 let state: MigrationState;
 beforeAll(async () => {
   state = await migrationState(db);
@@ -32,8 +34,9 @@ interface Ctx {
   session: number;
 }
 
-async function scenario(ctx: TestContext, fn: (c: Ctx) => Promise<void>, opts: { openCash?: boolean } = {}) {
-  if (!state.isApplied(PDV_SALES)) return ctx.skip(`requer a migration ${PDV_SALES} aplicada`);
+async function scenario(ctx: TestContext, fn: (c: Ctx) => Promise<void>, opts: { openCash?: boolean; requires?: string } = {}) {
+  const required = opts.requires ?? PDV_SALES;
+  if (!state.isApplied(required)) return ctx.skip(`requer a migration ${required} aplicada`);
   await withRollback(async (tx) => {
     const t = await buildCatalogApp(tx, { realAuth: true });
     try {
@@ -477,6 +480,123 @@ describe('PDV — finalização de vendas (PostgreSQL, rollback)', () => {
       expect((await owner.get('/pos/sales/2147483647')).status).toBe(404);
       expect((await owner.get('/pos/sales?from=2024-02-29&sellerId=2147483647')).body).toMatchObject({ items: [], total: 0 });
     });
+  });
+
+  it('S17 - Pix com EndToEndId: gravado como informado, em venda mista; reenvio e recuperação devolvem a mesma venda', async (ctx) => {
+    await scenario(ctx, async (c) => {
+      const p = await product(c.t, 9);
+      const e2e = 'E12345678202612240130abcDEF12345';
+      const pay = (reference: string) => [{ method: 'PIX', amount: '60.00', confirmed: true, reference }, { method: 'CASH', amount: '50.00' }];
+      const k = key();
+      const first = await sell(c, [line(p)], pay(e2e), { k });
+      expect(first.res.status, JSON.stringify(first.res.body)).toBe(201);
+      const id = first.res.body.sale.id as number;
+      const ref = (b: { payments: { method: string; reference: string | null }[] }) => Object.fromEntries(b.payments.map((x) => [x.method, x.reference]));
+      expect(ref(first.res.body.sale)).toEqual({ PIX: e2e, CASH: null });
+      const after = await counts(c.tx);
+      const again = await sell(c, [line(p)], pay(e2e), { k });
+      expect(again.res.body).toMatchObject({ replayed: true, sale: { id } });
+      const changed = await sell(c, [line(p)], pay('E12345678202612240130abcDEF12346'), { k });
+      expect([changed.res.status, changed.res.body.code]).toEqual([409, 'IDEMPOTENCY_KEY_CONFLICT']);
+      const found = await c.t.as('SELLER').get(`/pos/sale-attempts/${k}`);
+      expect(found.body).toMatchObject({ status: 'COMPLETED', sale: { id } });
+      expect(ref(found.body.sale)).toEqual({ PIX: e2e, CASH: null });
+      expect(await counts(c.tx)).toEqual(after);
+      // Agent code with letters, pasted with spaces; and the optional reference left out.
+      const pasted = await sell(c, [line(p)], [{ method: 'PIX', amount: '100.00', confirmed: true, reference: ' EA1B2C3D4 202612240130 ABCdef00000 ' }]);
+      expect(ref(pasted.res.body.sale)).toEqual({ PIX: 'EA1B2C3D4202612240130ABCdef00000' });
+      const none = await sell(c, [line(p)], [{ method: 'PIX', amount: '100.00', confirmed: true }]);
+      expect(ref(none.res.body.sale)).toEqual({ PIX: null });
+      // Same visibility as before: whoever sees the sale sees the reference; nobody else.
+      expect(ref((await c.t.as('MANAGER').get(`/pos/sales/${id}`)).body)).toMatchObject({ PIX: e2e });
+      const own = await sell(c, [line(p)], [{ method: 'PIX', amount: '100.00', confirmed: true, reference: e2e }], { role: 'MANAGER' });
+      const hidden = await c.t.as('SELLER').get(`/pos/sales/${own.res.body.sale.id}`);
+      expect(hidden.status).toBeGreaterThanOrEqual(403);
+      expect(JSON.stringify(hidden.body)).not.toContain(e2e);
+    }, { requires: PIX_E2E });
+  });
+
+  it('S18 - referência inválida: 400 sem detalhe do banco nem o valor, e nenhum registro parcial', async (ctx) => {
+    await scenario(ctx, async (c) => {
+      const p = await product(c.t, 5);
+      const before = await counts(c.tx);
+      const stock = await variant(c.tx, p.variant);
+      const cases: [string, string][] = [
+        ['PIX', 'E12345678202613240130abcDEF12345'],
+        ['PIX', 'E12345678202602290130abcDEF12345'],
+        ['PIX', 'E12345678202612242400abcDEF12345'],
+        ['PIX', 'E12345678202612240130abcDEF1234'],
+        ['PIX', 'E12345678202612240130abc!EF12345'],
+        ['PIX', '4111111111111111'],
+        ['DEBIT', 'E12345678202612240130abcDEF12345'],
+        ['CREDIT', 'EA1B2C3DX202612240130ABCdef00000'],
+        ['CREDIT', '4111 1111 1111 1111'],
+      ];
+      for (const [method, reference] of cases) {
+        const { res } = await sell(c, [line(p)], [{ method, amount: '100.00', confirmed: true, reference }]);
+        expect([res.status, res.body.code], `${method} ${reference}`).toEqual([400, 'INVALID_REFERENCE']);
+        expect(JSON.stringify(res.body)).not.toMatch(/payment_external|constraint|sql/i);
+        expect(JSON.stringify(res.body)).not.toContain(reference);
+      }
+      // Valid identifier, but not confirmed by the operator: still refused.
+      const { res } = await sell(c, [line(p)], [{ method: 'PIX', amount: '100.00', reference: 'E12345678202612240130abcDEF12345' }]);
+      expect([res.status, res.body.code]).toEqual([400, 'PAYMENT_NOT_CONFIRMED']);
+      expect(await counts(c.tx)).toEqual(before);
+      expect(await variant(c.tx, p.variant)).toEqual(stock);
+    });
+  });
+
+  it('S19 - equivalência: o banco aceita tudo que a API aceita, e recusa os mesmos E2E inválidos e números de cartão', async (ctx) => {
+    await scenario(ctx, async (c) => {
+      const p = await product(c.t, 2);
+      const sale = await sell(c, [line(p)], [{ method: 'CASH', amount: '100.00' }]);
+      const order = await c.tx.query(c.tx.raw.sql`INSERT INTO "Order"("idempotencyKey", channel, "customerName", "customerPhone", subtotal, total) SELECT ${key()}, 'SITE', ${'Comprador'}, ${'71999990000'}, subtotal, total FROM "Order" WHERE id = ${sale.res.body.sale.id} RETURNING id`.returnsRow({ id: 'pg/int4@1' }).build());
+      /** Constraint broken by a direct INSERT (null: accepted). */
+      const inDb = async (method: PaymentMethod, reference: string) => {
+        await exec(c.tx, c.tx.raw.sql`SAVEPOINT eq`);
+        let broken: string | null = null;
+        try {
+          await exec(c.tx, c.tx.raw.sql`INSERT INTO "Payment"("idempotencyKey", method, amount, "receivedAmount", "orderId", "externalId")
+            VALUES (${key()}, ${method}, 1, CASE WHEN ${method} = 'CASH' THEN 1 END, ${order[0]!.id}, ${reference})`);
+        } catch (e) {
+          broken = pgFailure(e)?.constraint ?? String(e);
+        }
+        await exec(c.tx, c.tx.raw.sql`ROLLBACK TO SAVEPOINT eq`);
+        return broken;
+      };
+      const api = (method: PaymentMethod, v: string) => {
+        try {
+          return normalizeReference(v, method);
+        } catch {
+          return null;
+        }
+      };
+      const e2e = (agent: string, stamp: string, tail = 'abcDEF12345') => `E${agent}${stamp}${tail}`;
+      const strict = [
+        ...['202612240130', '202402292359', '202001010000', '209912312359', '202604300000', '209602291200'].map((s) => e2e('12345678', s)),
+        ...['202613240130', '202600240130', '202604310130', '202602290130', '202102290130', '202602300130', '202612000130', '202612320130', '202612242400', '202612240160', '201912240130', '210001010000'].map((s) => e2e('12345678', s)),
+        ...['', '1', '123456789012'].map((t) => e2e('12345678', '202612240130', t)),
+        '4111111111111111',
+        'E4111111111111111',
+        '378282246310005',
+      ];
+      let accepted = 0;
+      for (const method of PAYMENT_METHODS) {
+        for (const v of strict) {
+          const ok = method !== 'CASH' && api(method, v) !== null;
+          if (ok) accepted++;
+          const broken = await inDb(method, v);
+          if (ok) expect(broken, `${method} ${v}`).toBeNull();
+          else expect(broken, `${method} ${v}`).toMatch(/^payment_external_id_valid/);
+        }
+        if (method === 'CASH') continue;
+        for (const v of ['E2E123', 'NSU 123456', 'Eabcdef1234567890abcdef123456789', 'x'.repeat(60), e2e('A1B2C3D4', '202612240130'), e2e('ABCDEFGH', '202612240130')]) {
+          const stored = api(method, v);
+          if (stored) expect(await inDb(method, stored), `${method} ${v}`).toBeNull();
+        }
+      }
+      expect(accepted).toBe(6); // only the six valid ones, only as PIX
+    }, { requires: PIX_E2E });
   });
 
   it('S12 - fechamento após vendas: esperado = abertura + suprimentos + dinheiro líquido − sangrias; cego preservado', async (ctx) => {

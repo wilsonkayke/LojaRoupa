@@ -1,5 +1,7 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { cents, money, normalizeReference, PaymentRuleError, planPayments, splitInstallments, type PaymentInput } from './pos-payments.js';
+import { cents, money, normalizeReference, PaymentRuleError, PIX_END_TO_END_ID, planPayments, splitInstallments, type PaymentInput } from './pos-payments.js';
 
 const plan = (total: string, ...p: PaymentInput[]) => planPayments(cents(total), p);
 const code = (fn: () => unknown) => {
@@ -80,6 +82,85 @@ describe('PDV — pagamentos', () => {
     expect(code(() => normalizeReference('4111 1111 1111 1111'))).toBe('INVALID_REFERENCE');
     expect(code(() => normalizeReference('x'.repeat(61)))).toBe('INVALID_REFERENCE');
     expect(code(() => plan('5.00', { method: 'CASH', amount: '5.00', reference: 'abc' }))).toBe('INVALID_REFERENCE');
+  });
+});
+
+/** Synthetic identifiers (no real transaction). Valid by the Central Bank layout. */
+const E2E_OK = [
+  'E12345678202612240130abcDEF12345',
+  'E0000000020261224013012345678901', // digits only
+  'EA1B2C3D4202612240130ABCdef00000', // agent with letters: [0-9A-Z]{8}
+  'E12345678202402292359aZ09aZ09aZ0', // Feb 29 of a leap year
+];
+const E2E_BAD: [string, string][] = [
+  ['31 caracteres', 'E12345678202612240130abcDEF1234'],
+  ['33 caracteres', 'E12345678202612240130abcDEF123456'],
+  ['mês 13', 'E12345678202613240130abcDEF12345'],
+  ['mês 00', 'E12345678202600240130abcDEF12345'],
+  ['dia 31 em abril', 'E12345678202604310130abcDEF12345'],
+  ['30 de fevereiro', 'E12345678202602300130abcDEF12345'],
+  ['29/02 fora de ano bissexto', 'E12345678202602290130abcDEF12345'],
+  ['hora 24', 'E12345678202612242400abcDEF12345'],
+  ['minuto 60', 'E12345678202612240160abcDEF12345'],
+  ['ano 2019', 'E12345678201912240130abcDEF12345'],
+  ['e minúsculo', 'e12345678202612240130abcDEF12345'],
+  ['outra letra inicial', 'D12345678202612240130abcDEF12345'],
+  ['símbolo no sequencial', 'E12345678202612240130abc-EF12345'],
+  ['acento no sequencial', 'E12345678202612240130abcçEF12345'],
+  ['texto depois', 'E12345678202612240130abcDEF12345 loja'],
+];
+const CARDS = ['4111111111111111', '4111 1111 1111 1111', '4111-1111-1111-1111', '5555.5555.5555.4444', '378282246310005', 'E4111111111111111', 'cartao 4111111111111111', '4111/1111/1111/1111'];
+
+describe('PDV — identificador do Pix (EndToEndId)', () => {
+  const reason = (v: string, m: 'PIX' | 'DEBIT' | 'CREDIT') => {
+    try {
+      normalizeReference(v, m);
+    } catch (e) {
+      expect((e as PaymentRuleError).code).toBe('INVALID_REFERENCE');
+      return (e as Error).message;
+    }
+    return null;
+  };
+
+  it('aceita o identificador completo só em Pix, sem alterar maiúsculas; espaços de cópia são removidos', () => {
+    for (const v of E2E_OK) {
+      expect(normalizeReference(v, 'PIX')).toBe(v);
+      expect(normalizeReference(`  ${v.slice(0, 9)} ${v.slice(9, 21)}\n${v.slice(21)} `, 'PIX')).toBe(v);
+      for (const m of ['DEBIT', 'CREDIT'] as const) expect(reason(v, m), `${m} ${v}`).toMatch(/somente no pagamento em Pix/);
+    }
+  });
+
+  it('recusa comprimento, data, hora e caracteres inválidos, sem repetir o valor na mensagem', () => {
+    for (const [why, v] of E2E_BAD) {
+      expect(PIX_END_TO_END_ID.test(v), why).toBe(false);
+      const message = reason(v, 'PIX');
+      expect(message, why).not.toBeNull();
+      expect(message, why).not.toContain(v);
+    }
+  });
+
+  it('número de cartão continua recusado em todas as formas, inclusive no Pix e disfarçado com E', () => {
+    for (const v of CARDS) for (const m of ['PIX', 'DEBIT', 'CREDIT'] as const) expect(reason(v, m), `${m} ${v}`).toMatch(/cartão/);
+  });
+
+  it('referências curtas e TxId sem sequência longa de dígitos continuam aceitos como antes', () => {
+    for (const v of ['E2E123', 'NSU 123456', 'loja #12', 'AUT/998877', 'E12345678', '123456789012', 'Eabcdef1234567890abcdef123456789']) expect(normalizeReference(v, 'PIX')).toBe(v);
+    expect(normalizeReference('  ', 'PIX')).toBeNull();
+    expect(normalizeReference(undefined, 'PIX')).toBeNull();
+  });
+
+  it('a referência não substitui a confirmação do recebimento; misto grava cada uma na sua forma', () => {
+    const pix = { method: 'PIX' as const, amount: '6.00', reference: E2E_OK[0]! };
+    expect(code(() => plan('6.00', pix))).toBe('PAYMENT_NOT_CONFIRMED');
+    const mixed = plan('10.00', { ...pix, confirmed: true }, { method: 'DEBIT', amount: '1.00', confirmed: true, reference: 'NSU 1' }, { method: 'CASH', amount: '5.00' });
+    expect(mixed.lines.map((l) => [l.method, l.reference])).toEqual([['CASH', null], ['PIX', E2E_OK[0]], ['DEBIT', 'NSU 1']]);
+    expect(mixed.changeCents).toBe(200n);
+  });
+
+  it('API, banco e PDV usam exatamente a mesma expressão', () => {
+    for (const f of ['src/prisma/contract.prisma', '../frontend/src/lib/pos-payments.ts']) {
+      expect(readFileSync(resolve(process.cwd(), f), 'utf8'), f).toContain(PIX_END_TO_END_ID.source);
+    }
   });
 });
 

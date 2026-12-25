@@ -1,10 +1,16 @@
 # PDV: pagamentos e finalização de vendas (Sprint 08.3)
 
-Migration `20261221T2206_pos_sales_payments`, **aplicada em 23/12/2026 somente no ambiente local de
-desenvolvimento** (`localhost:5432/loja_roupa`). Contrato instalado:
-`29594fd1c40c66dbc285d986a50724ae6e2ea84d167d5dd9f2e7a9e1c6a63958` (anterior: `0b999e5304fa…`), com 21 tabelas
-públicas, 8 migrations aplicadas e nenhuma pendente. **Não foi publicada em produção.** Ela acrescenta colunas, CHECKs,
-índices e gatilhos; não apaga nem reescreve dados, e não toca em migrations anteriores.
+**Contrato atual:** `44a2bc79c055a69f39a126403e1683067aae3e293a0b4380bf922ee4bc758a51`, com 21 tabelas públicas,
+9 migrations aplicadas e nenhuma pendente nos bancos locais de desenvolvimento (`localhost:5432/loja_roupa`) e de
+homologação (`127.0.0.1:5434/loja_roupa_homolog`). **Nada foi publicado em produção.**
+
+| Migration | Contrato | 5432 | 5434 |
+|---|---|---|---|
+| `20261221T2206_pos_sales_payments` | `0b999e5304fa…` → `29594fd1c40c…` | 23/12/2026 | aplicada |
+| `20261224T0517_pix_end_to_end_id` | `29594fd1c40c…` → `44a2bc79c055…` | 25/12/2026 | 25/12/2026 |
+
+A primeira acrescenta colunas, CHECKs, índices e gatilhos; a segunda troca um CHECK (ver "Identificador do Pix").
+Nenhuma apaga ou reescreve dados, nem toca em migrations anteriores.
 
 ## Fluxo
 1. `POST /pos/cart/quote` (opcionalmente com `sellerId` + `authorization`): o servidor precifica e
@@ -36,7 +42,7 @@ O número da venda é o `id` do pedido.
   entra na gaveta.
 - **Pix / débito / crédito:** exigem confirmação explícita do operador (sem gateway, TEF ou confirmação
   simulada); sem troco; nunca na gaveta; referência opcional (≤ 60, recusa sequência de 13+ dígitos: nunca
-  número de cartão). Débito: 1 parcela. Crédito: 1–12; a parcela base é `total ÷ n` e as primeiras
+  número de cartão; exceção única: o EndToEndId completo, só no Pix). Débito: 1 parcela. Crédito: 1–12; a parcela base é `total ÷ n` e as primeiras
   `total mod n` recebem 1 centavo a mais; sem juros.
 - **Misto:** no máximo uma entrada por forma; eletrônicos nunca excedem o total; soma líquida = total.
 - **Precisão:** strings decimais validadas (até 2 casas; recusa NaN, Infinity, notação científica);
@@ -46,6 +52,49 @@ O número da venda é o `id` do pedido.
   `pos-pricing.spec.ts` e `pos.int-spec.ts` foram ajustados e documentam a mudança.
 - **100%:** só OWNER, com justificativa; total 0, sem pagamento, sem lançamento financeiro, com baixa de
   estoque e histórico (`fullyDiscounted: true`).
+
+## Identificador do Pix (EndToEndId, Sprint 08.3.5.1)
+**Fonte oficial:** Banco Central, Catálogo de Serviços do SFN, volume VI, pacote `spi.5.13.2`
+(<https://www.bcb.gov.br/content/estabilidadefinanceira/cedsfn/Catalogos/spi.5.13.2.zip>, lido em 24/12/2026):
+planilha `PACS008.xlsx` e esquema `pacs.008.spi.1.16.xsd`. São 32 caracteres, com distinção de maiúsculas:
+
+| Parte | Tamanho | Regra |
+|---|---|---|
+| `E` | 1 | fixo |
+| agente | 8 | `[0-9A-Z]`: ISPB do participante ou início do CNPJ do iniciador (**pode ter letras**) |
+| `yyyyMMddHHmm` | 12 | data e hora **em UTC** (3 h à frente de Brasília) |
+| sequencial | 11 | `[a-zA-Z0-9]` |
+
+- **Não é o TxId:** o TxId é escolhido por quem recebe (26 a 35 letras e números na API Pix 2.11.0) e não tem
+  estrutura fixa. Ele continua aceito como referência comum, desde que sem 13+ dígitos seguidos.
+- **Uma só expressão** na API (`PIX_END_TO_END_ID`), no PDV e no CHECK `payment_external_id_valid`; um teste
+  confere que são idênticas. Exige data existente (bissextos incluídos), anos 2020–2099.
+- **Só no Pix.** Em débito/crédito é recusado (`400 INVALID_REFERENCE`). Número de cartão é recusado em todas
+  as formas. Espaços de copiar e colar são removidos. A mensagem de erro nunca repete o valor.
+- **Opcional:** a venda em Pix pode ser concluída sem identificador (`Payment.externalId` nulo).
+- **Não confirma o pagamento:** a confirmação do recebimento pelo operador continua obrigatória, e o sistema
+  não consulta o Banco Central. A tolerância de 12 h do SPI vale para o processamento e não é conferida aqui.
+- A API é mais estrita que o banco: um código quase igual a um E2E, com agente terminado em letra (menos de 13
+  dígitos seguidos), é recusado pela API e aceito pelo CHECK. É proposital: o CHECK novo só **amplia** o
+  anterior, então nenhum registro existente o viola.
+- **Reutilização não é detectada:** o mesmo E2E é aceito em duas vendas distintas, sem aviso (ver Pendências). A
+  idempotência impede registrar duas vezes a *mesma* venda, não reaproveitar um comprovante.
+- Se o banco recusar a referência (versão nova com a migration pendente), a venda é desfeita por inteiro e a
+  resposta é `400 INVALID_REFERENCE`, sem levar a linha recusada para o log.
+
+**Migration `20261224T0517_pix_end_to_end_id`** (contrato `29594fd1c40c…` → `44a2bc79c055…`): duas operações, na
+mesma transação, trocam só o CHECK `payment_external_id_valid`. Não altera dados, permissões nem gatilhos.
+- **Aplicada em 25/12/2026** em 5432 e 5434, com backup validado antes de cada aplicação. Comparação antes/depois:
+  dados idênticos (47 registros em 5432, 108 em 5434); mudaram só o CHECK e os metadados do Prisma.
+- **Ordem em outros bancos:** backup, migration e só depois a versão nova da aplicação.
+- **Falha no meio:** nada muda; corrigir a causa e repetir. A troca exige trava exclusiva em `Payment`: aplicar
+  com o backend parado. `PGOPTIONS` não limitou a espera pela trava; use `?options=-c%20lock_timeout%3D3000` na URL.
+- **Reversão, antes de existir venda com E2E:** `prisma migration plan --from 44a2bc79c055… --to 29594fd1c40c…`
+  gera a migration inversa (ensaiada: a estrutura volta idêntica).
+- **Reversão, depois de gravar um E2E:** a inversa é recusada sem alterar nada, porque a regra antiga não aceita
+  esses registros (e vendas concluídas são imutáveis). O caminho é corrigir para a frente; restaurar o backup
+  perde as vendas posteriores a ele. **Já é o caso da 5434**, que tem vendas com E2E desde a homologação manual; na
+  5432 passa a valer na primeira venda com E2E.
 
 ## Autorização gerencial
 - Credenciais conferidas por `AuthService.verifyCredentials` (Argon2, tempo constante, sem emitir sessão).
@@ -195,13 +244,10 @@ movimento de caixa e na venda. Nenhum desses casos chega ao banco como estouro (
   voltava a ele em silêncio. Código compartilhado: `useUrlFilters.ts`, `url-filters.ts`,
   `catalog-filters.ts` e `pos-sales-filters.ts`.
 
-## Pendências e limitações conhecidas (Sprint 08.3.4)
-1. **Identificador E2E do Pix ainda recusado na referência.** O E2E (`E` + ISPB de 8 dígitos + data e hora
-   de 12 + 11 alfanuméricos) tem 20 ou mais dígitos seguidos e cai na regra que recusa 13 ou mais (número de
-   cartão). A regra existe na API **e no banco** (CHECK `payment_external_id_valid`): aceitar o E2E exige uma
-   migration, que será feita separadamente, depois deste commit: aceitar o formato completo só em `PIX`, com
-   data e hora válidas, e continuar recusando números de cartão. Até lá, a referência (opcional) fica em
-   branco ou recebe um código curto.
+## Pendências e limitações conhecidas
+1. **Sem proteção contra reutilização do EndToEndId em vendas distintas.** A API, o banco e o PDV aceitam um E2E já
+   usado em outra venda, sem aviso. Até a correção, que será tratada em etapa separada, a conferência do recebimento
+   no aplicativo do banco é a única barreira contra um comprovante reapresentado.
 2. **Validação de ids e datas nos demais módulos.** Só `GET /pos/sales` e `GET /pos/sales/:id` foram
    corrigidos. Id acima de `int4` (2.147.483.647) ainda gera erro 500, em vez de 400, nas rotas de Caixa,
    Produtos, Estoque, Funcionários e `GET /pos/products/:id`; data inexistente, em `GET /cash/sessions`.
@@ -228,6 +274,16 @@ entrarão como novos movimentos, nunca como edição).
   vendas (R$ 980,23), dinheiro, Pix, débito, crédito parcelado, pagamento misto, conjunto, desconto com
   autorização, caixa fechado com divergência simulada de −R$ 9,90. Auditoria final sem inconsistências.
 - Concorrência: três rodadas completas em banco de testes isolado (177/177), além de PV13–PV17 (5/5).
+
+### Identificador do Pix (Sprint 08.3.5)
+- Ensaio da migration em cópia restaurada do banco local: integração 116 aprovados e 1 ignorado (só se aplica com a
+  migration pendente); concorrência 59/59; falha simulada, trava ocupada e reversão conferidas.
+- Testes automatizados em cópia descartável da homologação: API 41/41 e navegador 25/25 (E2E válido e inválido, sem
+  referência, misto, histórico, recuperação, reenvio da mesma venda e os três perfis).
+- Homologação manual aprovada pelo responsável em 25/12/2026, com dados sintéticos. Totais acumulados na 5434: 13
+  vendas (R$ 1.180,13) e 15 pagamentos: dinheiro R$ 169,90, crédito R$ 434,93, débito R$ 79,90 e Pix R$ 495,40.
+  Estoque físico e disponível de 18 peças, sem reservas; caixa #1 com a divergência simulada de −R$ 9,90 e caixa #2
+  fechado com R$ 319,00, sem divergência. Auditoria íntegra, 13/13.
 
 ## Fora de escopo (preparado)
 Cancelamento/estorno, impressão (o detalhe da venda já tem tudo para o cupom), maquininha, Pix

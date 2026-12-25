@@ -24,6 +24,36 @@ export interface PaymentEntry {
   reference: string;
 }
 
+/**
+ * Pix EndToEndId (Central Bank, SPI catalog, pacs.008): E + agent (8) + UTC date
+ * and time (12) + 11 characters. Same expression as the server and the database.
+ */
+export const PIX_END_TO_END_ID =
+  /^E[0-9A-Z]{8}(20[2-9][0-9]((0[13578]|1[02])(0[1-9]|[12][0-9]|3[01])|(0[469]|11)(0[1-9]|[12][0-9]|30)|02(0[1-9]|1[0-9]|2[0-8]))|20(2[048]|[468][048]|[3579][26])0229)([01][0-9]|2[0-3])[0-5][0-9][a-zA-Z0-9]{11}$/;
+const LOOKS_LIKE_END_TO_END_ID = /^E([0-9A-Z]{8}\d{12}|\d{8}[0-9A-Z]{20,}$)/i;
+
+/** Problem of an optional reference (pt-BR), or null. The server applies the same rules. */
+export function referenceError(method: PaymentMethod, reference: string): string | null {
+  const v = reference.replace(/\s+/g, " ").trim();
+  if (!v || method === "CASH") return null;
+  const compact = v.replace(/ /g, "");
+  if (PIX_END_TO_END_ID.test(compact)) return method === "PIX" ? null : "Esta referência é o identificador de um Pix: use-a somente no pagamento em Pix.";
+  if (method === "PIX" && LOOKS_LIKE_END_TO_END_ID.test(compact))
+    return compact.length === 32
+      ? "Identificador do Pix incorreto: confira a data e as letras maiúsculas e minúsculas. Copie do comprovante ou deixe em branco."
+      : `Identificador do Pix incompleto ou incorreto: são 32 caracteres, começando com E (há ${compact.length}). Copie do comprovante ou deixe em branco.`;
+  if (v.length > REFERENCE_MAX) return `Referência com no máximo ${REFERENCE_MAX} caracteres.`;
+  if (!/^[\p{L}\p{N} ._:/#-]+$/u.test(v)) return "Referência: use apenas letras, números, espaço e . _ : / # -";
+  if (/\d{13,}/.test(v.replace(/[\s.\-/]/g, ""))) return "Não informe número de cartão na referência.";
+  return null;
+}
+
+/** What is sent: the EndToEndId without the spaces of a copy/paste; anything else only trimmed. */
+function cleanReference(e: PaymentEntry): string {
+  const compact = e.reference.replace(/\s/g, "");
+  return e.method === "PIX" && PIX_END_TO_END_ID.test(compact) ? compact : e.reference.trim();
+}
+
 const MONEY = /^\d{1,10}(\.\d{1,2})?$/;
 
 export function toCents(value: string): bigint {
@@ -104,8 +134,8 @@ export function summarize(totalApi: string, entries: readonly PaymentEntry[]): C
       if (e.method === "CREDIT" && (!Number.isInteger(e.installments) || e.installments < 1 || e.installments > MAX_INSTALLMENTS))
         errors.push(`Parcelas do crédito: de 1 a ${MAX_INSTALLMENTS}.`);
       if (e.method === "CREDIT" && e.installments > 1 && c < BigInt(e.installments)) errors.push("Valor insuficiente para o número de parcelas.");
-      if (e.reference.trim().length > REFERENCE_MAX) errors.push(`Referência com no máximo ${REFERENCE_MAX} caracteres.`);
-      if (/\d{13,}/.test(e.reference.replace(/[\s.-]/g, ""))) errors.push("Não informe número de cartão na referência.");
+      const invalid = referenceError(e.method, e.reference);
+      if (invalid) errors.push(invalid);
     }
   }
 
@@ -158,7 +188,7 @@ export function toApiPayments(entries: readonly PaymentEntry[]) {
     amount: e.amount,
     ...(e.method === "CREDIT" ? { installments: e.installments } : {}),
     ...(ELECTRONIC.has(e.method) ? { confirmed: e.confirmed } : {}),
-    ...(ELECTRONIC.has(e.method) && e.reference.trim() ? { reference: e.reference.trim() } : {}),
+    ...(ELECTRONIC.has(e.method) && e.reference.trim() ? { reference: cleanReference(e) } : {}),
   }));
 }
 

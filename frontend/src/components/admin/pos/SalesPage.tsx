@@ -9,7 +9,7 @@ import { errorMessage } from "../../../lib/errors";
 import { formatBRL } from "../../../lib/money";
 import { posApi, type PosSale, type SalePage, type SaleQuery, type Seller } from "../../../lib/pos";
 import { applySaleFilters, EMPTY_SALE_FILTERS, patchSearch, SALE_METHODS, saleFiltersFrom, saleQueryFrom, type SaleFilterForm } from "../../../lib/pos-sales-filters";
-import { METHOD_LABEL, type PaymentMethod } from "../../../lib/pos-payments";
+import { METHOD_LABEL, PIX_END_TO_END_ID, type PaymentMethod } from "../../../lib/pos-payments";
 import { Button } from "../ui/Button";
 import { Dialog } from "../ui/Dialog";
 import { Badge, Card, EmptyState, PageHeader, Pagination } from "../ui/Misc";
@@ -329,7 +329,12 @@ function SaleDetailDialog({ id, managers, onClose }: { id: number; managers: boo
                       {METHOD_LABEL[p.method]}
                       {p.method === "CREDIT" && p.installments > 1 ? ` · ${p.installments}x (${p.installmentAmounts.map((a) => formatBRL(a)).join(" + ")})` : ""}
                       {p.method === "CASH" && p.receivedAmount ? ` · recebido ${formatBRL(p.receivedAmount)}, troco ${formatBRL(p.changeAmount)}` : ""}
-                      {p.reference ? ` · ref. ${p.reference}` : ""}
+                      {p.reference && (
+                        <span className="break-all">
+                          {p.method === "PIX" && PIX_END_TO_END_ID.test(p.reference) ? " · E2E " : " · ref. "}
+                          {p.reference}
+                        </span>
+                      )}
                     </span>
                     <span className="tabular-nums">{formatBRL(p.amount)}</span>
                   </li>

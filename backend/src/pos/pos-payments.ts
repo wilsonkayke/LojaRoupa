@@ -32,7 +32,7 @@ export interface PaymentInput {
   installments?: number;
   /** Electronic only: the operator confirmed it in the bank account / card machine. */
   confirmed?: boolean;
-  /** Electronic only, optional: transaction id / NSU. Never a card number. */
+  /** Electronic only, optional: Pix EndToEndId or short code / card NSU. Never a card number. */
   reference?: string | null;
 }
 
@@ -108,11 +108,38 @@ export function splitInstallments(amountCents: bigint, n: number): bigint[] {
   return Array.from({ length: n }, (_, i) => base + (i < extra ? 1n : 0n));
 }
 
-/** Transaction reference: short, printable, never a card number (13+ digits). null when blank. */
-export function normalizeReference(value: string | null | undefined): string | null {
+/**
+ * Pix EndToEndId, as defined by the Central Bank (SPI message catalog, package
+ * spi.5.13.2, pacs.008.spi.1.16.xsd / PACS008.xlsx), 32 case-sensitive chars:
+ *   E + agent [0-9A-Z]{8} (ISPB or first 8 of the CNPJ) + yyyyMMddHHmm (UTC) + [a-zA-Z0-9]{11}
+ * The date must exist (leap years included; years 2020-2099). It is NOT the
+ * TxId (26-35 chars chosen by the receiver, no fixed structure).
+ * The CHECK payment_external_id_valid (contract.prisma) and the PDV
+ * (frontend pos-payments.ts) use this very same expression: tests compare them.
+ */
+export const PIX_END_TO_END_ID =
+  /^E[0-9A-Z]{8}(20[2-9][0-9]((0[13578]|1[02])(0[1-9]|[12][0-9]|3[01])|(0[469]|11)(0[1-9]|[12][0-9]|30)|02(0[1-9]|1[0-9]|2[0-8]))|20(2[048]|[468][048]|[3579][26])0229)([01][0-9]|2[0-3])[0-5][0-9][a-zA-Z0-9]{11}$/;
+
+/** Clearly meant to be an EndToEndId: when it is not a valid one, say so instead of storing a wrong code. */
+const LOOKS_LIKE_END_TO_END_ID = /^E([0-9A-Z]{8}\d{12}|\d{8}[0-9A-Z]{20,}$)/i;
+
+/**
+ * Transaction reference, null when blank. Only for PIX: a complete EndToEndId
+ * (spaces from copy/paste are dropped). Otherwise a short printable code that
+ * never holds a card number (13+ digits). Error messages never echo the value.
+ */
+export function normalizeReference(value: string | null | undefined, method?: PaymentMethod): string | null {
   if (value === null || value === undefined) return null;
   const v = String(value).replace(/\s+/g, ' ').trim();
   if (!v) return null;
+  const compact = v.replace(/ /g, '');
+  if (PIX_END_TO_END_ID.test(compact)) {
+    if (method === 'PIX') return compact;
+    fail('INVALID_REFERENCE', 'Esta referência é o identificador de um Pix: informe-a somente no pagamento em Pix.');
+  }
+  if (method === 'PIX' && LOOKS_LIKE_END_TO_END_ID.test(compact)) {
+    fail('INVALID_REFERENCE', 'Identificador do Pix (E2E) inválido: copie do comprovante os 32 caracteres, começando com E, respeitando maiúsculas e minúsculas.');
+  }
   if (v.length > REFERENCE_MAX || !/^[\p{L}\p{N} ._:/#-]+$/u.test(v)) {
     fail('INVALID_REFERENCE', `Referência da transação inválida: até ${REFERENCE_MAX} caracteres (letras, números, espaço, . _ : / # -).`);
   }
@@ -153,7 +180,7 @@ export function planPayments(totalCents: bigint, inputs: readonly PaymentInput[]
     const n = p.method === 'CREDIT' ? (p.installments ?? 1) : 1;
     const installmentCents = p.method === 'CREDIT' ? splitInstallments(amount, n) : [amount];
     electronicCents += amount;
-    electronic.push({ method: p.method, amountCents: amount, receivedCents: null, changeCents: 0n, installments: n, installmentCents, reference: normalizeReference(p.reference) });
+    electronic.push({ method: p.method, amountCents: amount, receivedCents: null, changeCents: 0n, installments: n, installmentCents, reference: normalizeReference(p.reference, p.method) });
   }
   if (electronicCents > totalCents) {
     fail('ELECTRONIC_EXCEEDS_TOTAL', `Pix e cartões somam R$ ${money(electronicCents)}, acima do total da venda (R$ ${money(totalCents)}). Pagamentos eletrônicos não geram troco.`);

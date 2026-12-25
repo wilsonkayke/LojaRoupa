@@ -8,6 +8,7 @@ import { AuthorizeDiscountDto, FinalizeSaleDto, ListSalesQuery } from './pos.dto
 import { PosAuthorizationAttempts } from './pos-attempts.js';
 import { approvalHash, PosAuthorizationService, type AuthorizationRow } from './pos-authorization.service.js';
 import { PosCartService, quoteFingerprint } from './pos-cart.service.js';
+import { PosSalesRepository } from './pos-sales.repository.js';
 import { PosSalesService } from './pos-sales.service.js';
 import { AuthService } from '../auth/auth.service.js';
 import type { AuthenticatedUser } from '../auth/auth.types.js';
@@ -191,6 +192,26 @@ describe('PDV — tentativas de autorização', () => {
     expect(() => a.begin(3, 'gerente')).toThrow(HttpException);
     await new Promise((r) => setTimeout(r, 45));
     expect(() => a.begin(3, 'gerente')).not.toThrow();
+  });
+});
+
+describe('PDV — referência recusada pelo banco', () => {
+  const insert = (failure: object) => {
+    const raw = { sql: () => ({ returnsRow: () => ({ build: () => ({}) }) }) };
+    const tx = { raw, query: () => Promise.reject(Object.assign(new Error('failing row (E12345678202612240130abcDEF12345)'), failure)) };
+    return new PosSalesRepository().insertPayment(tx as never, { externalId: 'E12345678202612240130abcDEF12345' } as never).then(() => null, (e: unknown) => e);
+  };
+
+  it('vira 400 definitivo, sem carregar o erro original nem o identificador (nada disso chega ao log)', async () => {
+    const e = await insert({ sqlState: '23514', constraint: 'payment_external_id_valid_f04f1317' });
+    expect(e).toBeInstanceOf(BadRequestException);
+    expect((e as BadRequestException).getResponse()).toMatchObject({ code: 'INVALID_REFERENCE' });
+    expect((e as Error).cause).toBeUndefined();
+    expect(JSON.stringify((e as BadRequestException).getResponse()) + String((e as Error).stack)).not.toContain('E12345678');
+  });
+
+  it('outras falhas do banco continuam sendo erro interno', async () => {
+    expect(await insert({ sqlState: '23514', constraint: 'payment_amount_positive_00000000' })).not.toBeInstanceOf(BadRequestException);
   });
 });
 

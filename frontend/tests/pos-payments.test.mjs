@@ -5,6 +5,7 @@ import {
   newEntry,
   newSaleKey,
   parseMoneyInput,
+  referenceError,
   resetConfirmations,
   secondsLeft,
   splitInstallments,
@@ -91,3 +92,28 @@ test("payload: só método, valor, parcelas, confirmação e referência; nunca 
 function pick(s) {
   return { paid: s.paid, remaining: s.remaining, change: s.change, cashNet: s.cashNet, ready: s.ready };
 }
+
+test("identificador do Pix: aceito completo só em Pix; mensagens em português; cartão sempre recusado", () => {
+  const ok = "E12345678202612240130abcDEF12345";
+  for (const v of [ok, "EA1B2C3D4202612240130ABCdef00000", "E0000000020261224013012345678901", ` ${ok.slice(0, 9)} ${ok.slice(9)} `]) {
+    assert.equal(referenceError("PIX", v), null, v);
+    assert.match(referenceError("CREDIT", v), /somente no pagamento em Pix/);
+    assert.match(referenceError("DEBIT", v), /somente no pagamento em Pix/);
+  }
+  for (const v of ["", "  ", "E2E123", "loja #12", "Eabcdef1234567890abcdef123456789"]) assert.equal(referenceError("PIX", v), null, v);
+  assert.match(referenceError("PIX", ok.slice(0, 31)), /32 caracteres.*há 31/);
+  for (const v of ["E12345678202613240130abcDEF12345", "E12345678202602290130abcDEF12345", "E12345678202612242400abcDEF12345", "E12345678202612240130abc!EF12345", ok.toLowerCase()]) assert.match(referenceError("PIX", v), /Identificador do Pix/, v);
+  for (const m of ["PIX", "DEBIT", "CREDIT"]) for (const v of ["4111111111111111", "4111 1111 1111 1111", "4111/1111/1111/1111", "E4111111111111111"]) assert.match(referenceError(m, v), /cartão/, `${m} ${v}`);
+});
+
+test("identificador do Pix: enviado sem os espaços da cópia, em pagamento misto; não dispensa a confirmação", () => {
+  const pix = entry("PIX", "6.00", { reference: " E12345678 202612240130 abcDEF12345 " });
+  assert.equal(summarize("10.00", [pix, entry("CASH", "4.00")]).ready, false);
+  const mixed = [{ ...pix, confirmed: true }, entry("CASH", "4.00")];
+  assert.equal(summarize("10.00", mixed).ready, true);
+  assert.deepEqual(toApiPayments(mixed), [
+    { method: "PIX", amount: "6.00", confirmed: true, reference: "E12345678202612240130abcDEF12345" },
+    { method: "CASH", amount: "4.00" },
+  ]);
+  assert.equal(summarize("10.00", [{ ...mixed[0], reference: "E12345678202613240130abcDEF12345" }, mixed[1]]).ready, false);
+});
